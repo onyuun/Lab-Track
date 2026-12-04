@@ -1,0 +1,84 @@
+{
+  "routes": [
+    {
+      "path": "/",
+      "title": "LabTrack workspace"
+    },
+    {
+      "path": "/dashboard",
+      "title": "Dashboard"
+    },
+    {
+      "path": "/catalog",
+      "title": "Equipment catalog"
+    },
+    {
+      "path": "/request",
+      "title": "New borrowing request"
+    },
+    {
+      "path": "/requests",
+      "title": "My requests"
+    },
+    {
+      "path": "/history",
+      "title": "Borrowing history"
+    },
+    {
+      "path": "/notifications",
+      "title": "Notifications"
+    },
+    {
+      "path": "/staff",
+      "title": "Staff dashboard"
+    },
+    {
+      "path": "/staff/queue",
+      "title": "Request queue"
+    },
+    {
+      "path": "/staff/equipment",
+      "title": "Equipment management"
+    },
+    {
+      "path": "/staff/processing",
+      "title": "Release and return processing"
+    },
+    {
+      "path": "/staff/overdue",
+      "title": "Overdue monitoring"
+    },
+    {
+      "path": "/staff/records",
+      "title": "Records and reports"
+    },
+    {
+      "path": "/staff/conditions",
+      "title": "Condition log"
+    },
+    {
+      "path": "/staff/classes",
+      "title": "Classes and sections"
+    },
+    {
+      "path": "/staff/duty-queue",
+      "title": "Live Duty Queue"
+    },
+    {
+      "path": "/admin/approvals",
+      "title": "Role approvals"
+    },
+    {
+      "path": "/classes",
+      "title": "Classes and sections"
+    },
+    {
+      "path": "/presets",
+      "title": "Material presets"
+    },
+    {
+      "path": "/faculty/roster",
+      "title": "Class roster and groups"
+    }
+  ]
+}
