@@ -25,4 +25,4 @@ export const inputClass =
   'w-full rounded-lg border-b-2 border-slate-300 bg-slate-100 px-4 py-3 outline-none focus:border-link dark:border-slate-600 dark:bg-slate-700'
 
 export const primaryButton =
-  'rounded-full bg-brand px-10 py-3 font-semibold text-white shadow-lg shadow-green-200 hover:bg-brand-dark disabled:opacity-60 dark:shadow-none'
+  'rounded-full bg-brand px-10 py-3 font-semibold text-white shadow-lg shadow-blue-200 hover:bg-brand-dark disabled:opacity-60 dark:shadow-none'

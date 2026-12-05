@@ -128,7 +128,7 @@ export default function SignIn() {
         )}
 
         {error && <p className="text-sm text-flag">{error}</p>}
-        {notice && <p className="rounded-lg bg-green-50 p-3 text-sm text-brand-dark dark:bg-slate-700">{notice}</p>}
+        {notice && <p className="rounded-lg bg-brand-soft p-3 text-sm text-brand-dark dark:bg-slate-700">{notice}</p>}
 
         <button type="submit" disabled={busy || (mode === 'code' && (code.length < 6 || !strong))} className={bigButton}>
           {busy ? 'Please wait…' : mode === 'forgot' ? 'Send code' : mode === 'code' ? 'Save new password' : 'Sign in'}

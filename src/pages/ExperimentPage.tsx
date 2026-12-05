@@ -50,12 +50,12 @@ export default function ExperimentPage() {
         </div>
         <div className="flex shrink-0 gap-2">
           {exp.manual_url && (
-            <a href={exp.manual_url} target="_blank" rel="noreferrer" className="rounded-full border-2 border-brand px-5 py-2 text-sm font-semibold text-brand hover:bg-green-50 dark:hover:bg-slate-700">
+            <a href={exp.manual_url} target="_blank" rel="noreferrer" className="rounded-full border-2 border-brand px-5 py-2 text-sm font-semibold text-brand hover:bg-brand-soft dark:hover:bg-slate-700">
               Open manual
             </a>
           )}
           {exp.manual_path && (
-            <button onClick={() => openPdf(exp.manual_path!)} className="rounded-full border-2 border-brand px-5 py-2 text-sm font-semibold text-brand hover:bg-green-50 dark:hover:bg-slate-700">
+            <button onClick={() => openPdf(exp.manual_path!)} className="rounded-full border-2 border-brand px-5 py-2 text-sm font-semibold text-brand hover:bg-brand-soft dark:hover:bg-slate-700">
               Open PDF
             </button>
           )}

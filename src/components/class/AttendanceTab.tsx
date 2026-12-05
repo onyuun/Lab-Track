@@ -9,7 +9,7 @@ export type Status = 'present' | 'late' | 'absent' | 'excused'
 type Row = { session_date: string; student_id: string; status: Status }
 
 export const STATUSES: { s: Status; label: string; on: string; soft: string; dot: string }[] = [
-  { s: 'present', label: 'Present', on: 'bg-brand text-white', soft: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200', dot: 'bg-brand' },
+  { s: 'present', label: 'Present', on: 'bg-emerald-500 text-white', soft: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200', dot: 'bg-emerald-500' },
   { s: 'late', label: 'Late', on: 'bg-amber-500 text-white', soft: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200', dot: 'bg-amber-500' },
   { s: 'absent', label: 'Absent', on: 'bg-flag text-white', soft: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200', dot: 'bg-flag' },
   { s: 'excused', label: 'Excused', on: 'bg-slate-500 text-white', soft: 'bg-slate-200 text-slate-700 dark:bg-slate-600 dark:text-slate-100', dot: 'bg-slate-400' },
@@ -126,10 +126,10 @@ export default function AttendanceTab({
                 const r = byDay.get(d)
                 const bad = r?.filter((x) => x.status === 'absent').length ?? 0
                 return {
-                  tone: r ? (bad ? 'bg-amber-50 text-slate-800 dark:bg-amber-900/30 dark:text-white' : 'bg-green-50 text-slate-800 dark:bg-green-900/30 dark:text-white') : undefined,
+                  tone: r ? (bad ? 'bg-amber-50 text-slate-800 dark:bg-amber-900/30 dark:text-white' : 'bg-emerald-50 text-slate-800 dark:bg-emerald-900/30 dark:text-white') : undefined,
                   mark: (
                     <>
-                      {r && <span className={`h-1.5 w-1.5 rounded-full ${bad ? 'bg-amber-500' : 'bg-brand'}`} />}
+                      {r && <span className={`h-1.5 w-1.5 rounded-full ${bad ? 'bg-amber-500' : 'bg-emerald-500'}`} />}
                       {labs.has(d) && <span className="h-1.5 w-1.5 rounded-full bg-link" />}
                     </>
                   ),
@@ -139,7 +139,7 @@ export default function AttendanceTab({
             />
             <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
               <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-brand" /> Taken
+                <span className="h-2 w-2 rounded-full bg-emerald-500" /> Taken
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-amber-500" /> Has absences

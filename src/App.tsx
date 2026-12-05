@@ -11,6 +11,7 @@ import ItemHistory from './pages/ItemHistory'
 import Audit from './pages/admin/Audit'
 import AppShell from './components/AppShell'
 import SignIn from './pages/SignIn'
+import Landing from './pages/Landing'
 import SignUp from './pages/SignUp'
 import Classes from './pages/Classes'
 import ClassPage from './pages/ClassPage'
@@ -28,6 +29,14 @@ function Home() {
   return <Navigate to={home} replace />
 }
 
+// Signed out: the public home page. Signed in: the app.
+function Root() {
+  const { session, loading } = useAuth()
+  if (loading) return <p className="p-8 text-center text-slate-400">Loading…</p>
+  if (!session) return <Landing />
+  return <AppShell />
+}
+
 function RequireAuth({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth()
   if (loading) return <p className="p-8 text-center text-slate-400">Loading…</p>
@@ -40,6 +49,9 @@ export default function App() {
     <Routes>
       <Route path="/sign-in" element={<SignIn />} />
       <Route path="/sign-up" element={<SignUp />} />
+      <Route path="/" element={<Root />}>
+        <Route index element={<Home />} />
+      </Route>
       <Route
         element={
           <RequireAuth>
@@ -47,7 +59,6 @@ export default function App() {
           </RequireAuth>
         }
       >
-        <Route path="/" element={<Home />} />
         <Route path="/desk" element={<Desk />} />
         <Route path="/charges" element={<Navigate to="/admin/reports" replace />} />
         <Route path="/admin" element={<Dashboard />} />

@@ -261,7 +261,7 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
                 key={d.id}
                 type="button"
                 onClick={() => setDept(d.id)}
-                className={`rounded-full border-2 px-4 py-1.5 text-sm font-semibold ${dept === d.id ? 'border-brand bg-green-50 text-brand dark:bg-green-900/20' : 'border-slate-200 text-slate-500 dark:border-slate-600'}`}
+                className={`rounded-full border-2 px-4 py-1.5 text-sm font-semibold ${dept === d.id ? 'border-brand bg-brand-soft text-brand dark:bg-blue-900/20' : 'border-slate-200 text-slate-500 dark:border-slate-600'}`}
               >
                 {LAB_NAME[d.code] ?? d.name}
               </button>

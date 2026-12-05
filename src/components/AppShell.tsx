@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import Backdrop from './Backdrop'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { ROLE_COLOR, ROLE_LABEL } from '../lib/types'
 import NotificationBell from './NotificationBell'
-import { HistoryIcon, BoxIcon, ChargesIcon, ClassesIcon, DashboardIcon, DeskIcon, PeopleIcon, FlaskLogo, MoonIcon, RequestsIcon, SunIcon } from './Icons'
+import { HistoryIcon, BoxIcon, ChargesIcon, ClassesIcon, DashboardIcon, DeskIcon, PeopleIcon, FlaskLogo, Wordmark, MoonIcon, RequestsIcon, SunIcon } from './Icons'
 
 const studentNav = [
   { to: '/classes', label: 'Classes', icon: ClassesIcon },
@@ -39,16 +40,18 @@ export default function AppShell() {
   const { session, profile } = useAuth()
   const [dark, setDark] = useDarkMode()
   const [menuOpen, setMenuOpen] = useState(false)
+  const location = useLocation()
   const role = profile?.role ?? 'student'
   const email = session?.user.email ?? ''
   const nav = role === 'admin' ? adminNav : role === 'nas' ? nasNav : studentNav
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-6 dark:border-slate-700 dark:bg-card-dark">
+    <div className="relative isolate flex h-full flex-col">
+      <Backdrop />
+      <header className="relative z-20 flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white/80 px-4 backdrop-blur md:px-6 dark:border-slate-700 dark:bg-card-dark/80">
         <div className="flex items-center gap-2">
           <FlaskLogo />
-          <span className="font-display text-lg font-bold text-slate-800 dark:text-white">LabTrack</span>
+          <Wordmark />
         </div>
         <div className="flex items-center gap-3 md:gap-5">
           <span className={`rounded-full px-3 py-0.5 text-xs font-bold text-white ${ROLE_COLOR[role]}`}>{ROLE_LABEL[role]}</span>
@@ -107,7 +110,9 @@ export default function AppShell() {
               then you see the student pages.
             </p>
           )}
-          <Outlet />
+          <div key={location.pathname} className="animate-rise">
+            <Outlet />
+          </div>
         </main>
       </div>
 

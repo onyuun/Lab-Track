@@ -180,7 +180,7 @@ export default function ClassPage() {
               </div>
               <button
                 onClick={copyCode}
-                className="rounded-full border-2 border-brand px-8 py-2 font-semibold text-brand hover:bg-green-50 dark:hover:bg-slate-700"
+                className="rounded-full border-2 border-brand px-8 py-2 font-semibold text-brand hover:bg-brand-soft dark:hover:bg-slate-700"
               >
                 {copied ? 'Copied!' : 'Copy code'}
               </button>
