@@ -65,3 +65,83 @@ export function formatLabDate(d: string | null) {
   const [y, m, day] = d.split('-').map(Number)
   return new Date(y, m - 1, day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 }
+
+export type Person = { id: string; full_name: string; email: string }
+
+export const personName = (p?: Pick<Person, 'full_name' | 'email'> | null) =>
+  p ? p.full_name || p.email.split('@')[0] : 'Unknown'
+
+export type Group = { id: string; class_id: string; name: string; created_at: string }
+
+export type GroupMember = { group_id: string; class_id: string; student_id: string; is_leader: boolean }
+
+export type RequestStatus =
+  | 'submitted'
+  | 'approved'
+  | 'rejected'
+  | 'cancelled'
+  | 'released'
+  | 'returned'
+  | 'cleared'
+  | 'flagged'
+
+export const STATUS_LABEL: Record<RequestStatus, string> = {
+  submitted: 'Waiting for NAS',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  cancelled: 'Cancelled',
+  released: 'Items with group',
+  returned: 'Returned, being checked',
+  cleared: 'Cleared',
+  flagged: 'Problem found',
+}
+
+export const STATUS_HINT: Record<RequestStatus, string> = {
+  submitted: 'The NAS on duty will check the stock soon.',
+  approved: 'Go to the counter. Your leader leaves their school ID with the NAS and gets the items.',
+  rejected: 'The NAS could not give these items. See their note below.',
+  cancelled: 'Your leader cancelled this request.',
+  released: 'Take care of the items. Report anything missing or broken right away.',
+  returned: 'The NAS is checking the items you returned.',
+  cleared: 'Everything was returned in good condition. Your leader got their ID back.',
+  flagged: 'Something was missing or damaged when returned. See the note below.',
+}
+
+export const STATUS_STYLE: Record<RequestStatus, string> = {
+  submitted: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200',
+  approved: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200',
+  rejected: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200',
+  cancelled: 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300',
+  released: 'bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200',
+  returned: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-200',
+  cleared: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200',
+  flagged: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200',
+}
+
+export type MaterialRequest = {
+  id: string
+  class_id: string
+  experiment_id: string
+  group_id: string
+  requested_by: string
+  status: RequestStatus
+  note: string
+  staff_note: string
+  created_at: string
+  updated_at: string
+}
+
+export type RequestItem = { id: string; request_id: string; item_name: string; quantity: number; is_extra: boolean; position: number }
+
+export type IssueReport = {
+  id: string
+  request_id: string
+  item_name: string
+  kind: 'missing' | 'broken'
+  details: string
+  reported_by: string
+  created_at: string
+}
+
+export const formatWhen = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })

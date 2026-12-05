@@ -1,0 +1,270 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../auth/AuthProvider'
+import Modal, { inputClass, primaryButton } from '../components/Modal'
+import StatusPill from '../components/requests/StatusPill'
+import {
+  formatWhen,
+  personName,
+  STATUS_HINT,
+  type IssueReport,
+  type MaterialRequest,
+  type Person,
+  type RequestItem,
+  type RequestStatus,
+} from '../lib/types'
+
+const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
+
+type Full = MaterialRequest & {
+  experiments: { title: string } | null
+  groups: { name: string } | null
+  classes: { subject_code: string; section: string } | null
+}
+
+const STEPS: { key: RequestStatus[]; label: string }[] = [
+  { key: ['submitted'], label: 'Sent' },
+  { key: ['approved'], label: 'Approved' },
+  { key: ['released'], label: 'Items with group' },
+  { key: ['returned'], label: 'Returned' },
+  { key: ['cleared', 'flagged'], label: 'Checked' },
+]
+
+function Timeline({ status }: { status: RequestStatus }) {
+  if (status === 'rejected' || status === 'cancelled') return null
+  const at = STEPS.findIndex((s) => s.key.includes(status))
+  return (
+    <ol className="mt-5 grid grid-cols-5 gap-1 text-center text-xs">
+      {STEPS.map((s, i) => (
+        <li key={s.label}>
+          <div className={`mb-1.5 h-1.5 rounded-full ${i <= at ? (status === 'flagged' && i === 4 ? 'bg-flag' : 'bg-brand') : 'bg-slate-200 dark:bg-slate-600'}`} />
+          <span className={i <= at ? 'font-semibold text-slate-700 dark:text-slate-200' : 'text-slate-400'}>{s.label}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+export default function RequestDetail() {
+  const { requestId = '' } = useParams()
+  const { session } = useAuth()
+  const me = session?.user.id
+  const [req, setReq] = useState<Full | null | undefined>(undefined)
+  const [items, setItems] = useState<RequestItem[]>([])
+  const [reports, setReports] = useState<IssueReport[]>([])
+  const [people, setPeople] = useState<Map<string, Person>>(new Map())
+  const [myRole, setMyRole] = useState<{ member: boolean; leader: boolean }>({ member: false, leader: false })
+  const [reporting, setReporting] = useState(false)
+  const [error, setError] = useState('')
+
+  const load = useCallback(async () => {
+    const { data: r } = await supabase
+      .from('material_requests')
+      .select('*, experiments(title), groups(name), classes(subject_code, section)')
+      .eq('id', requestId)
+      .maybeSingle()
+    setReq(r as Full | null)
+    if (!r) return
+    const [{ data: it }, { data: rep }, { data: mem }] = await Promise.all([
+      supabase.from('request_items').select('*').eq('request_id', requestId).order('position'),
+      supabase.from('issue_reports').select('*').eq('request_id', requestId).order('created_at'),
+      supabase.from('group_members').select('is_leader').eq('group_id', r.group_id).eq('student_id', me ?? '').maybeSingle(),
+    ])
+    setItems((it as RequestItem[]) ?? [])
+    const reps = (rep as IssueReport[]) ?? []
+    setReports(reps)
+    setMyRole({ member: !!mem, leader: !!mem?.is_leader })
+    const ids = [...new Set([r.requested_by, ...reps.map((x) => x.reported_by)])]
+    const { data: p } = await supabase.from('profiles').select('id, full_name, email').in('id', ids)
+    setPeople(new Map(((p as Person[]) ?? []).map((x) => [x.id, x])))
+  }, [requestId, me])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  async function cancel() {
+    if (!confirm('Cancel this request?')) return
+    const { error } = await supabase.rpc('cancel_request', { p_request: requestId })
+    if (error) setError(error.message)
+    load()
+  }
+
+  if (req === undefined) return <div className="mx-auto h-40 max-w-3xl animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
+  if (req === null)
+    return (
+      <div className="mx-auto max-w-3xl">
+        <p className="text-slate-500">This request doesn't exist or isn't yours to see.</p>
+        <Link to="/requests" className="mt-4 inline-block font-semibold text-link">
+          Back to requests
+        </Link>
+      </div>
+    )
+
+  const canReport = myRole.member && ['approved', 'released', 'returned'].includes(req.status)
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5">
+      <Link to={`/classes/${req.class_id}/experiments/${req.experiment_id}`} className="text-sm font-semibold text-link">
+        ← Back to experiment
+      </Link>
+
+      <section className={card}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="font-display text-xl font-bold text-slate-800 md:text-2xl dark:text-white">{req.experiments?.title}</h1>
+            <p className="text-sm text-slate-500">
+              {req.groups?.name} · {req.classes?.subject_code} {req.classes?.section} · sent by {personName(people.get(req.requested_by))},{' '}
+              {formatWhen(req.created_at)}
+            </p>
+          </div>
+          <StatusPill status={req.status} />
+        </div>
+        <Timeline status={req.status} />
+        <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-700 dark:text-slate-200">{STATUS_HINT[req.status]}</p>
+        {req.staff_note && (
+          <p className="mt-3 text-sm">
+            <span className="font-semibold">NAS note:</span> {req.staff_note}
+          </p>
+        )}
+      </section>
+
+      <section className={card}>
+        <h2 className="mb-3 font-display font-semibold text-slate-800 dark:text-white">Items ({items.length})</h2>
+        <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+          {items.map((it) => (
+            <li key={it.id} className="flex items-center justify-between gap-3 py-2">
+              <span className="min-w-0">
+                {it.item_name}
+                {it.is_extra && <span className="ml-2 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">Extra</span>}
+              </span>
+              <span className="font-semibold text-slate-500">× {it.quantity}</span>
+            </li>
+          ))}
+        </ul>
+        {req.note && (
+          <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
+            <span className="font-semibold">Note:</span> {req.note}
+          </p>
+        )}
+      </section>
+
+      {(reports.length > 0 || canReport) && (
+        <section className={card}>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="font-display font-semibold text-slate-800 dark:text-white">Problems reported</h2>
+            {canReport && (
+              <button onClick={() => setReporting(true)} className="rounded-full border-2 border-flag px-4 py-1.5 text-sm font-semibold text-flag hover:bg-red-50 dark:hover:bg-slate-700">
+                Report a problem
+              </button>
+            )}
+          </div>
+          {reports.length === 0 ? (
+            <p className="text-sm text-slate-400">Nothing reported. If an item is missing or broken, report it right away so your group isn't blamed later.</p>
+          ) : (
+            <ul className="space-y-2">
+              {reports.map((r) => (
+                <li key={r.id} className="rounded-xl bg-red-50 p-3 text-sm dark:bg-red-900/20">
+                  <p>
+                    <span className="font-semibold">{r.item_name}</span> · {r.kind === 'missing' ? 'Missing' : 'Broken'}
+                  </p>
+                  {r.details && <p className="text-slate-600 dark:text-slate-300">{r.details}</p>}
+                  <p className="text-xs text-slate-500">
+                    {personName(people.get(r.reported_by))}, {formatWhen(r.created_at)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {error && <p className="text-sm text-flag">{error}</p>}
+      {myRole.leader && req.status === 'submitted' && (
+        <div className="flex justify-end">
+          <button onClick={cancel} className="text-sm font-semibold text-slate-500 hover:text-flag">
+            Cancel request
+          </button>
+        </div>
+      )}
+
+      {reporting && (
+        <ReportModal
+          requestId={requestId}
+          items={items}
+          onClose={() => setReporting(false)}
+          onDone={() => {
+            setReporting(false)
+            load()
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function ReportModal({ requestId, items, onClose, onDone }: { requestId: string; items: RequestItem[]; onClose: () => void; onDone: () => void }) {
+  const [item, setItem] = useState(items[0]?.item_name ?? '')
+  const [other, setOther] = useState('')
+  const [kind, setKind] = useState<'broken' | 'missing'>('broken')
+  const [details, setDetails] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const name = item === '__other' ? other.trim() : item
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    const { error } = await supabase.from('issue_reports').insert({ request_id: requestId, item_name: name, kind, details: details.trim() })
+    if (error) {
+      setError(error.message)
+      setBusy(false)
+    } else onDone()
+  }
+
+  return (
+    <Modal title="Report a problem" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-5">
+        <div>
+          <label className="mb-1 block text-sm font-semibold text-slate-600 dark:text-slate-300" htmlFor="ritem">
+            Which item?
+          </label>
+          <select id="ritem" className={inputClass} value={item} onChange={(e) => setItem(e.target.value)}>
+            {items.map((it) => (
+              <option key={it.id} value={it.item_name}>
+                {it.item_name}
+              </option>
+            ))}
+            <option value="__other">Something else…</option>
+          </select>
+          {item === '__other' && <input className={`${inputClass} mt-2`} placeholder="Item name" value={other} onChange={(e) => setOther(e.target.value)} required />}
+        </div>
+        <div className="flex gap-2">
+          {(['broken', 'missing'] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setKind(k)}
+              className={`flex-1 rounded-full border-2 py-2 font-semibold ${kind === k ? 'border-flag bg-red-50 text-flag dark:bg-red-900/20' : 'border-slate-200 text-slate-500 dark:border-slate-600'}`}
+            >
+              {k === 'broken' ? 'Broken' : 'Missing'}
+            </button>
+          ))}
+        </div>
+        <div>
+          <label className="mb-1 block text-sm font-semibold text-slate-600 dark:text-slate-300" htmlFor="rdetails">
+            What happened? (optional)
+          </label>
+          <textarea id="rdetails" rows={3} className={inputClass} placeholder="e.g. Pin 7 was already bent when we got it" value={details} onChange={(e) => setDetails(e.target.value)} />
+        </div>
+        {error && <p className="text-sm text-flag">{error}</p>}
+        <div className="flex justify-end">
+          <button type="submit" disabled={busy || !name} className={primaryButton}>
+            {busy ? 'Sending…' : 'Send report'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
