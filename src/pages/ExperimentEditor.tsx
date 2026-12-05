@@ -147,11 +147,16 @@ export default function ExperimentEditor() {
             <span className="block text-slate-500">For design experiments. List only the basics (like the trainer); each group adds the ICs their circuit needs.</span>
           </span>
         </label>
+        <div className="mb-1 flex gap-2 px-1 text-xs font-semibold uppercase tracking-wide text-slate-400">
+          <span className="min-w-0 flex-1">Item</span>
+          <span className="w-20 shrink-0">Qty</span>
+          <span className="w-9 shrink-0" />
+        </div>
         <div className="space-y-2">
           {materials.map((m, i) => (
-            <div key={i} className="flex gap-2">
+            <div key={i} className="flex items-center gap-2">
               <input
-                className={`${inputClass} flex-1`}
+                className={`${inputClass.replace('w-full', '')} min-w-0 flex-1`}
                 placeholder="Item, e.g. Breadboard"
                 value={m.item_name}
                 onChange={(e) => setMaterial(i, { item_name: e.target.value })}
@@ -160,7 +165,7 @@ export default function ExperimentEditor() {
               <input
                 type="number"
                 min={1}
-                className={`${inputClass} w-24`}
+                className={`${inputClass.replace('w-full', '')} w-20 shrink-0 px-3 text-center`}
                 value={m.quantity}
                 onChange={(e) => setMaterial(i, { quantity: Number(e.target.value) })}
                 aria-label={`Quantity of material ${i + 1}`}
@@ -168,7 +173,7 @@ export default function ExperimentEditor() {
               <button
                 type="button"
                 onClick={() => setMaterials(materials.length > 1 ? materials.filter((_, j) => j !== i) : [{ item_name: '', quantity: 1 }])}
-                className="shrink-0 rounded-lg px-3 text-slate-400 hover:text-flag"
+                className="w-9 shrink-0 rounded-lg py-3 text-slate-400 hover:text-flag"
                 aria-label={`Remove material ${i + 1}`}
               >
                 ✕
