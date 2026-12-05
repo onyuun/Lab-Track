@@ -7,7 +7,7 @@ import { useAuth } from '../auth/AuthProvider'
 import type { ClassRow } from '../lib/types'
 import ClassCard from '../components/ClassCard'
 import Modal, { inputClass, primaryButton } from '../components/Modal'
-import { LAB_NAME, loadDepartments, type Department } from '../lib/inventory'
+import { loadDepartments, type Department } from '../lib/inventory'
 
 const dashedCard =
   'flex h-28 items-center justify-center rounded-2xl border-4 border-dashed border-slate-300 font-display text-xl font-semibold text-slate-400 hover:border-slate-400 hover:text-slate-500 dark:border-slate-600'
@@ -103,7 +103,7 @@ export default function Classes() {
             </button>
             {depts.map((d) => (
               <button key={d.id} className={chip(lab === d.id)} onClick={() => setLab(d.id)}>
-                {LAB_NAME[d.code] ?? d.name}
+                {d.name}
               </button>
             ))}
           </div>
@@ -203,7 +203,7 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
   const [depts, setDepts] = useState<Department[]>([])
   const [dept, setDept] = useState<number | null>(profile?.department_id ?? null)
   useEffect(() => {
-    loadDepartments().then((d) => {
+    loadDepartments({ inUse: true }).then((d) => {
       setDepts(d)
       setDept((cur) => cur ?? d[0]?.id ?? null)
     })
@@ -263,7 +263,7 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
                 onClick={() => setDept(d.id)}
                 className={`rounded-full border-2 px-4 py-1.5 text-sm font-semibold ${dept === d.id ? 'border-brand bg-brand-soft text-brand dark:bg-blue-900/20' : 'border-slate-200 text-slate-500 dark:border-slate-600'}`}
               >
-                {LAB_NAME[d.code] ?? d.name}
+                {d.name}
               </button>
             ))}
           </div>

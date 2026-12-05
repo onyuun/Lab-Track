@@ -1,6 +1,18 @@
 import { supabase } from './supabase'
 
-export type Department = { id: number; code: string; name: string }
+export type LabColor = 'blue' | 'teal' | 'violet' | 'amber' | 'rose' | 'green' | 'slate'
+export type Department = { id: number; code: string; name: string; color: LabColor; hidden: boolean }
+
+// Card colors the admin can pick for a lab.
+export const LAB_COLORS: Record<LabColor, string> = {
+  blue: 'from-sky-300 to-blue-500',
+  teal: 'from-teal-300 to-cyan-500',
+  violet: 'from-indigo-300 to-violet-500',
+  amber: 'from-amber-300 to-orange-500',
+  rose: 'from-pink-300 to-rose-500',
+  green: 'from-lime-300 to-emerald-500',
+  slate: 'from-slate-400 to-slate-600',
+}
 
 export type InventoryItem = {
   id: string
@@ -16,10 +28,17 @@ export type InventoryItem = {
 
 export type StockRow = InventoryItem & { out_now: number; reserved: number; lost: number; available: number }
 
-export const LAB_NAME: Record<string, string> = { CPE: 'CPE Lab', CHEM: 'Chemistry Lab', PHYS: 'Physics Lab' }
-
-export async function loadDepartments(): Promise<Department[]> {
-  const { data } = await supabase.from('departments').select('id, code, name').order('id')
+// Labs are set up by the admin. Pickers pass inUse to leave out hidden labs.
+export async function loadDepartments(opts: { inUse?: boolean } = {}): Promise<Department[]> {
+  let q = supabase.from('departments').select('id, code, name, color, hidden')
+  if (opts.inUse) q = q.eq('hidden', false)
+  const { data, error } = await q.order('name')
+  if (error) {
+    // Before the labs update is run in the database: plain list, no colors or hiding.
+    const { data: old } = await supabase.from('departments').select('id, code, name').order('id')
+    const color: Record<string, LabColor> = { CPE: 'blue', CHEM: 'teal', PHYS: 'violet' }
+    return ((old as Department[]) ?? []).map((d) => ({ ...d, color: color[d.code] ?? 'slate', hidden: false }))
+  }
   return (data as Department[]) ?? []
 }
 

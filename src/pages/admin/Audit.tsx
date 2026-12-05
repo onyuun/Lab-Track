@@ -11,6 +11,7 @@ const CATS = [
   ['', 'Everything'],
   ['people', 'Roles'],
   ['inventory', 'Inventory'],
+  ['labs', 'Labs'],
   ['reports', 'Reports'],
   ['classes', 'Classes'],
 ] as const
