@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { inputClass, primaryButton } from '../components/Modal'
 import ItemPicker from '../components/ItemPicker'
-import { AI_PROMPT, matchAll, parseAiAnswer, parseManual, type DraftExperiment, type InventoryRef } from '../lib/manualParse'
+import { matchAll, parseManual, type DraftExperiment, type InventoryRef } from '../lib/manualParse'
 import type { ReadProgress } from '../lib/manualRead'
 import { MAX_PDF_MB } from '../lib/manuals'
 
@@ -18,11 +18,9 @@ export default function ImportExperiments() {
   const [cls, setCls] = useState<Cls | null | undefined>(undefined)
   const [inventory, setInventory] = useState<InventoryRef[]>([])
   const [existing, setExisting] = useState<Set<string>>(new Set())
-  const [mode, setMode] = useState<'pdf' | 'ai'>('pdf')
   const [progress, setProgress] = useState<ReadProgress | null>(null)
   const [reading, setReading] = useState(false)
-  const [answer, setAnswer] = useState('')
-  const [copied, setCopied] = useState(false)
+  const [fileName, setFileName] = useState('')
   const [drafts, setDrafts] = useState<Draft[] | null>(null)
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
@@ -30,7 +28,11 @@ export default function ImportExperiments() {
 
   useEffect(() => {
     ;(async () => {
-      const { data: c } = await supabase.from('classes').select('id, subject_code, section, department_id, manual_path, faculty_id').eq('id', classId).maybeSingle()
+      const { data: c } = await supabase
+        .from('classes')
+        .select('id, subject_code, section, department_id, manual_path, faculty_id')
+        .eq('id', classId)
+        .maybeSingle()
       setCls(c as Cls | null)
       if (!c) return
       let q = supabase.from('inventory_items').select('id, name').order('name').limit(3000)
@@ -61,8 +63,13 @@ export default function ImportExperiments() {
       const { pages, ocrPages } = await readPdfPages(data, setProgress)
       const found = parseManual(pages)
       if (!found.length)
-        throw new Error('No experiments found. The manual may use a different layout: try "Paste from AI" instead.')
-      show(found, `Found ${found.length} experiment${found.length === 1 ? '' : 's'} in ${pages.length} pages${ocrPages ? ` (${ocrPages} scanned page${ocrPages === 1 ? '' : 's'} read with OCR)` : ''}.`)
+        throw new Error(
+          'No experiments found. LabTrack looks for headings like “Experiment No. 1”; this manual may use a different layout. You can still add experiments by hand.',
+        )
+      show(
+        found,
+        `Found ${found.length} experiment${found.length === 1 ? '' : 's'} in ${pages.length} pages${ocrPages ? ` (${ocrPages} scanned page${ocrPages === 1 ? '' : 's'} read with OCR)` : ''}.`,
+      )
     } catch (e) {
       setError((e as Error).message || 'Could not read that PDF.')
     }
@@ -73,6 +80,7 @@ export default function ImportExperiments() {
   async function pickFile(f: File) {
     if (f.type !== 'application/pdf') return setError('Please choose a PDF file.')
     if (f.size > 40 * 1024 * 1024) return setError('That PDF is over 40 MB. Try a smaller copy.')
+    setFileName(f.name)
     readPdf(await f.arrayBuffer())
   }
 
@@ -81,23 +89,16 @@ export default function ImportExperiments() {
     setError('')
     const { data, error } = await supabase.storage.from('lab-manuals').download(cls.manual_path)
     if (error || !data) return setError('Could not open the class manual.')
+    setFileName("This class's lab manual")
     readPdf(await data.arrayBuffer())
   }
 
-  function readAnswer() {
+  // Start over: forget the PDF and every draft. Nothing was saved, so there's nothing to delete.
+  function clearAll() {
+    setDrafts(null)
+    setFileName('')
+    setNote('')
     setError('')
-    try {
-      const found = parseAiAnswer(answer)
-      show(found, `Read ${found.length} experiment${found.length === 1 ? '' : 's'} from the AI's answer.`)
-    } catch (e) {
-      setError((e as Error).message)
-    }
-  }
-
-  async function copyPrompt() {
-    await navigator.clipboard.writeText(AI_PROMPT)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
   }
 
   const set = (i: number, patch: Partial<Draft>) => setDrafts((ds) => ds && ds.map((d, j) => (j === i ? { ...d, ...patch } : d)))
@@ -151,93 +152,63 @@ export default function ImportExperiments() {
       <div>
         <h1 className="font-display text-2xl font-bold text-slate-800 md:text-3xl dark:text-white">Import experiments</h1>
         <p className="text-slate-500">
-          {cls.subject_code} {cls.section} · Turn a lab manual into experiments. You review everything before it's added.
+          {cls.subject_code} {cls.section} · Turn a lab manual PDF into experiments. You review everything before it's added.
         </p>
       </div>
 
       <section className={card}>
-        <div className="mb-5 inline-flex rounded-full bg-slate-100 p-1 dark:bg-slate-700">
-          {(
-            [
-              ['pdf', 'Read a PDF'],
-              ['ai', 'Paste from AI'],
-            ] as const
-          ).map(([k, label]) => (
-            <button
-              key={k}
-              onClick={() => setMode(k)}
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold ${mode === k ? 'bg-white text-brand shadow-sm dark:bg-card-dark dark:text-brand-pastel' : 'text-slate-500'}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {mode === 'pdf' ? (
-          <div className="space-y-4">
-            <p className="text-sm text-slate-600 dark:text-slate-300">
-              LabTrack looks for headings like “Experiment No. 1”, then the objectives and the materials list. The PDF is read on this device and isn't
-              uploaded. Scanned pages are read with OCR, which takes longer.
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <label className={`${primaryButton} cursor-pointer ${reading ? 'pointer-events-none opacity-60' : ''}`}>
-                Choose a PDF
-                <input
-                  type="file"
-                  accept="application/pdf"
-                  className="hidden"
-                  disabled={reading}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0]
-                    if (f) pickFile(f)
-                    e.target.value = ''
-                  }}
-                />
-              </label>
-              {cls.manual_path && (
-                <button onClick={useClassManual} disabled={reading} className="rounded-full border-2 border-brand px-6 py-2 font-semibold text-brand hover:bg-brand-soft disabled:opacity-50 dark:hover:bg-slate-700">
-                  Use this class's lab manual
-                </button>
-              )}
-            </div>
-            {reading && (
-              <div>
-                <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
-                  <div className="h-full bg-brand transition-all" style={{ width: `${progress ? (progress.page / progress.pages) * 100 : 5}%` }} />
-                </div>
-                <p className="mt-2 text-sm text-slate-500">
-                  {progress ? `${progress.ocr ? 'Reading scanned page' : 'Reading page'} ${progress.page} of ${progress.pages}…` : 'Opening the PDF…'}
-                </p>
-              </div>
+        <div className="space-y-4">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            LabTrack looks for headings like “Experiment No. 1”, then the objectives and the materials list. The PDF is read on this device and isn't uploaded.
+            Scanned pages are read with OCR, which takes longer.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <label className={`${primaryButton} cursor-pointer ${reading ? 'pointer-events-none opacity-60' : ''}`}>
+              Choose a PDF
+              <input
+                type="file"
+                accept="application/pdf"
+                className="hidden"
+                disabled={reading}
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  if (f) pickFile(f)
+                  e.target.value = ''
+                }}
+              />
+            </label>
+            {cls.manual_path && (
+              <button
+                onClick={useClassManual}
+                disabled={reading}
+                className="rounded-full border-2 border-brand px-6 py-2 font-semibold text-brand hover:bg-brand-soft disabled:opacity-50 dark:hover:bg-slate-700"
+              >
+                Use this class's lab manual
+              </button>
             )}
-            <p className="text-xs text-slate-400">Manuals up to {MAX_PDF_MB} MB can also be attached to the class for students.</p>
           </div>
-        ) : (
-          <div className="space-y-4">
-            <ol className="list-decimal space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">
-              <li>Copy the prompt below.</li>
-              <li>Open any AI chatbot (Claude, Gemini, ChatGPT…), attach the manual PDF and paste the prompt.</li>
-              <li>Copy its whole answer and paste it here.</li>
-            </ol>
-            <div className="relative">
-              <pre className="max-h-40 overflow-auto rounded-xl bg-slate-50 p-4 pr-24 text-xs whitespace-pre-wrap text-slate-600 dark:bg-slate-700/50 dark:text-slate-300">{AI_PROMPT}</pre>
-              <button onClick={copyPrompt} className="btn-soft absolute top-3 right-3">
-                {copied ? 'Copied!' : 'Copy prompt'}
+          {reading && (
+            <div>
+              <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
+                <div className="h-full bg-brand transition-all" style={{ width: `${progress ? (progress.page / progress.pages) * 100 : 5}%` }} />
+              </div>
+              <p className="mt-2 text-sm text-slate-500">
+                {progress ? `${progress.ocr ? 'Reading scanned page' : 'Reading page'} ${progress.page} of ${progress.pages}…` : 'Opening the PDF…'}
+              </p>
+            </div>
+          )}
+          {fileName && !reading && (
+            <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3 text-sm dark:bg-slate-700/50">
+              <span className="min-w-0 truncate">
+                📄 <b>{fileName}</b> <span className="text-slate-500">· read on this device, not saved</span>
+              </span>
+              <button onClick={clearAll} className="btn-soft shrink-0">
+                Clear all
               </button>
             </div>
-            <textarea
-              className={`${inputClass} min-h-32 font-mono text-xs`}
-              placeholder='Paste the answer here, e.g. {"experiments":[…]}'
-              value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
-            />
-            <div className="flex justify-end">
-              <button onClick={readAnswer} disabled={!answer.trim()} className={primaryButton}>
-                Read answer
-              </button>
-            </div>
-          </div>
-        )}
+          )}
+          <p className="text-xs text-slate-400">Manuals up to {MAX_PDF_MB} MB can also be attached to the class for students.</p>
+        </div>
         {error && <p className="mt-4 text-sm text-flag">{error}</p>}
       </section>
 
@@ -252,18 +223,40 @@ export default function ImportExperiments() {
               <button className="btn-soft" onClick={() => setDrafts(drafts.map((d) => ({ ...d, pick: false })))}>
                 Select none
               </button>
+              <button
+                className="rounded-full border border-slate-300 px-3.5 py-1.5 text-sm font-semibold text-slate-600 hover:border-flag hover:text-flag dark:border-slate-600 dark:text-slate-300"
+                onClick={clearAll}
+              >
+                Clear all
+              </button>
             </div>
           </div>
 
           {drafts.map((d, i) => (
             <section key={d.key} className={`${card} space-y-4 ${d.pick ? '' : 'opacity-60'}`}>
               <div className="flex items-start gap-3">
-                <input type="checkbox" className="mt-3 h-5 w-5 shrink-0 accent-brand" checked={d.pick} onChange={(e) => set(i, { pick: e.target.checked })} aria-label={`Add ${d.title}`} />
+                <input
+                  type="checkbox"
+                  className="mt-3 h-5 w-5 shrink-0 accent-brand"
+                  checked={d.pick}
+                  onChange={(e) => set(i, { pick: e.target.checked })}
+                  aria-label={`Add ${d.title}`}
+                />
                 <div className="min-w-0 flex-1 space-y-3">
-                  <input className={`${inputClass} font-semibold`} value={d.title} onChange={(e) => set(i, { title: e.target.value })} aria-label="Title" maxLength={120} />
+                  <input
+                    className={`${inputClass} font-semibold`}
+                    value={d.title}
+                    onChange={(e) => set(i, { title: e.target.value })}
+                    aria-label="Title"
+                    maxLength={120}
+                  />
                   <div className="flex flex-wrap gap-2 text-xs">
                     {d.pages && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-500 dark:bg-slate-700">Pages {d.pages}</span>}
-                    {d.duplicate && <span className="rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">Already in this class</span>}
+                    {d.duplicate && (
+                      <span className="rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                        Already in this class
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -272,7 +265,12 @@ export default function ImportExperiments() {
                   <div className="grid gap-3 sm:grid-cols-3">
                     <label className="text-sm font-semibold text-slate-600 dark:text-slate-300">
                       Lab date (optional)
-                      <input type="date" className={`${inputClass} mt-1 font-normal`} value={d.lab_date} onChange={(e) => set(i, { lab_date: e.target.value })} />
+                      <input
+                        type="date"
+                        className={`${inputClass} mt-1 font-normal`}
+                        value={d.lab_date}
+                        onChange={(e) => set(i, { lab_date: e.target.value })}
+                      />
                     </label>
                     <label className="flex items-center gap-2 self-end pb-3 text-sm sm:col-span-2">
                       <input
@@ -286,7 +284,11 @@ export default function ImportExperiments() {
                   </div>
                   <label className="block text-sm font-semibold text-slate-600 dark:text-slate-300">
                     Description
-                    <textarea className={`${inputClass} mt-1 min-h-24 font-normal`} value={d.description} onChange={(e) => set(i, { description: e.target.value })} />
+                    <textarea
+                      className={`${inputClass} mt-1 min-h-24 font-normal`}
+                      value={d.description}
+                      onChange={(e) => set(i, { description: e.target.value })}
+                    />
                   </label>
                   <div>
                     <p className="mb-2 text-sm font-semibold text-slate-600 dark:text-slate-300">Materials per group</p>
@@ -321,9 +323,15 @@ export default function ImportExperiments() {
                       ))}
                     </div>
                     {d.materials.some((m) => !m.item_id) && (
-                      <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">Items without a ✓ aren't in the lab's inventory yet. Pick the matching item, or the admin can add it.</p>
+                      <p className="mt-2 text-xs text-amber-700 dark:text-amber-300">
+                        Items without a ✓ aren't in the lab's inventory yet. Pick the matching item, or the admin can add it.
+                      </p>
                     )}
-                    <button type="button" className="btn-soft mt-3" onClick={() => set(i, { materials: [...d.materials, { item_name: '', quantity: 1, item_id: null }] })}>
+                    <button
+                      type="button"
+                      className="btn-soft mt-3"
+                      onClick={() => set(i, { materials: [...d.materials, { item_name: '', quantity: 1, item_id: null }] })}
+                    >
                       + Add item
                     </button>
                   </div>
