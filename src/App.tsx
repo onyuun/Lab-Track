@@ -4,6 +4,8 @@ import { useAuth } from './auth/AuthProvider'
 import AppShell from './components/AppShell'
 import SignIn from './pages/SignIn'
 import Classes from './pages/Classes'
+import ClassPage from './pages/ClassPage'
+import Requests from './pages/Requests'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth()
@@ -23,9 +25,11 @@ export default function App() {
           </RequireAuth>
         }
       >
-        <Route path="/" element={<Classes />} />
+        <Route path="/classes" element={<Classes />} />
+        <Route path="/classes/:id" element={<ClassPage />} />
+        <Route path="/requests" element={<Requests />} />
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<Navigate to="/classes" replace />} />
     </Routes>
   )
 }

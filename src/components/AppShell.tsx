@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
+import { ROLE_COLOR, ROLE_LABEL } from '../lib/types'
 import { BellIcon, ClassesIcon, FlaskLogo, MoonIcon, RequestsIcon, SunIcon } from './Icons'
 
 const nav = [
-  { to: '/', label: 'Classes', icon: ClassesIcon },
+  { to: '/classes', label: 'Classes', icon: ClassesIcon },
   { to: '/requests', label: 'Requests', icon: RequestsIcon },
 ]
 
@@ -19,11 +20,10 @@ function useDarkMode() {
 }
 
 export default function AppShell() {
-  const { session } = useAuth()
+  const { session, profile } = useAuth()
   const [dark, setDark] = useDarkMode()
   const [menuOpen, setMenuOpen] = useState(false)
-  // Roles come from the profiles table in the next step; everyone is a student for now.
-  const role = 'STUDENT'
+  const role = profile?.role ?? 'student'
   const email = session?.user.email ?? ''
 
   return (
@@ -34,7 +34,7 @@ export default function AppShell() {
           <span className="font-display text-lg font-bold text-slate-800 dark:text-white">LabTrack</span>
         </div>
         <div className="flex items-center gap-3 md:gap-5">
-          <span className="rounded-full bg-brand px-3 py-0.5 text-xs font-bold text-white">{role}</span>
+          <span className={`rounded-full px-3 py-0.5 text-xs font-bold text-white ${ROLE_COLOR[role]}`}>{ROLE_LABEL[role]}</span>
           <button onClick={() => setDark(!dark)} className="text-slate-400 hover:text-slate-600 dark:hover:text-white" aria-label="Toggle dark mode">
             {dark ? <SunIcon /> : <MoonIcon />}
           </button>
@@ -51,7 +51,8 @@ export default function AppShell() {
             </button>
             {menuOpen && (
               <div className="absolute right-0 z-10 mt-2 w-56 rounded-xl bg-white p-2 shadow-lg dark:bg-card-dark">
-                <p className="truncate px-3 py-2 text-sm text-slate-500">{email}</p>
+                {profile?.full_name && <p className="truncate px-3 pt-2 text-sm font-semibold">{profile.full_name}</p>}
+                <p className="truncate px-3 pb-2 text-sm text-slate-500">{email}</p>
                 <button
                   onClick={() => supabase.auth.signOut()}
                   className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700"
@@ -66,12 +67,11 @@ export default function AppShell() {
 
       <div className="flex min-h-0 flex-1">
         {/* Left icon rail on tablets and computers */}
-        <nav className="hidden w-20 shrink-0 flex-col border-r border-slate-200 bg-white pt-4 md:flex dark:border-slate-700 dark:bg-card-dark">
+        <nav aria-label="Main" className="hidden w-20 shrink-0 flex-col border-r border-slate-200 bg-white pt-4 md:flex dark:border-slate-700 dark:bg-card-dark">
           {nav.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
-              end
               title={label}
               className={({ isActive }) =>
                 `flex h-14 items-center justify-center border-l-4 ${
@@ -95,7 +95,6 @@ export default function AppShell() {
           <NavLink
             key={to}
             to={to}
-            end
             className={({ isActive }) =>
               `flex flex-1 flex-col items-center justify-center gap-1 text-xs ${isActive ? 'text-link' : 'text-slate-400'}`
             }
