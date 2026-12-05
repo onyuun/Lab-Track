@@ -104,8 +104,8 @@ export default function NasPanel({
         </p>
         {open.length > 0 && (
           <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
-            The group reported {open.length} problem{open.length > 1 ? 's' : ''}. Tap {open.length > 1 ? 'each one' : 'it'} above to replace the
-            item, charge the leader, or mark it no fault.
+            The group reported {open.length} problem{open.length > 1 ? 's' : ''}. Tap {open.length > 1 ? 'each one' : 'it'} above once you've
+            given the group a replacement.
           </p>
         )}
         <div className="mt-4">
@@ -124,8 +124,8 @@ export default function NasPanel({
         </p>
         {open.length > 0 && (
           <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
-            {open.length} reported problem{open.length > 1 ? 's are' : ' is'} still open. Tap {open.length > 1 ? 'each one' : 'it'} above to
-            replace, charge, or mark no fault.
+            {open.length} reported problem{open.length > 1 ? 's are' : ' is'} still open. Tap {open.length > 1 ? 'each one' : 'it'} above once you've
+            replaced it.
           </p>
         )}
         {noteBox('Note (optional)')}

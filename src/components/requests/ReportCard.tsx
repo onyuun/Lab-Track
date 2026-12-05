@@ -48,7 +48,7 @@ export default function ReportCard({
           {r.resolved_at && ` · ${formatWhen(r.resolved_at)}`}
         </p>
       )}
-      {onOpen && <p className="mt-2 text-xs font-semibold text-link">Tap to settle →</p>}
+      {onOpen && <p className="mt-2 text-xs font-semibold text-link">Tap to replace →</p>}
     </>
   )
   const base = `block w-full rounded-xl p-3 text-left text-sm ${r.resolution ? 'bg-slate-50 dark:bg-slate-700/50' : 'bg-red-50 dark:bg-red-900/20'}`
@@ -61,25 +61,17 @@ export default function ReportCard({
   )
 }
 
-const CHOICES = [
-  { key: 'replaced', title: 'Replace it', text: 'Give the group a working one. No charge.' },
-  { key: 'charged', title: 'Charge the leader', text: "The group caused it. The amount goes to the leader's school account." },
-  { key: 'no_fault', title: 'No fault', text: 'It was already broken or not their doing. No charge, nothing replaced.' },
-] as const
-
+// The NAS takes back the broken or missing item and gives the group another one from stock.
 export function ResolveModal({
   report,
-  leader,
   onClose,
   onDone,
 }: {
   report: IssueReport
-  leader: string
+  leader?: string
   onClose: () => void
   onDone: () => void
 }) {
-  const [choice, setChoice] = useState<(typeof CHOICES)[number]['key']>('replaced')
-  const [charge, setCharge] = useState('')
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -87,50 +79,28 @@ export function ResolveModal({
   async function save() {
     setBusy(true)
     setError('')
-    const { error } = await supabase.rpc('nas_resolve_report', {
-      p_report: report.id,
-      p_resolution: choice,
-      p_note: note,
-      p_charge: choice === 'charged' ? Number(charge) || 0 : 0,
-    })
+    const { error } = await supabase.rpc('nas_resolve_report', { p_report: report.id, p_resolution: 'replaced', p_note: note, p_charge: 0 })
     setBusy(false)
     if (error) setError(error.message)
     else onDone()
   }
 
   return (
-    <Modal title="Settle this problem" onClose={onClose}>
+    <Modal title="Replace item" onClose={onClose}>
       <p className="font-display text-lg font-semibold">
         {report.item_name} · {report.kind === 'missing' ? 'Missing' : 'Broken'}
       </p>
       {report.details && <p className="mt-1 break-words text-sm text-slate-500">{report.details}</p>}
-
-      <div className="mt-5 space-y-2">
-        {CHOICES.map((c) => (
-          <button
-            key={c.key}
-            type="button"
-            onClick={() => setChoice(c.key)}
-            className={`block w-full rounded-xl border-2 p-4 text-left ${choice === c.key ? 'border-brand bg-green-50 dark:bg-green-900/20' : 'border-slate-200 dark:border-slate-600'}`}
-          >
-            <p className="font-semibold">{c.title}</p>
-            <p className="text-sm text-slate-500">{c.key === 'charged' ? c.text.replace('the leader', leader) : c.text}</p>
-          </button>
-        ))}
-      </div>
-
-      {choice === 'charged' && (
-        <label className="mt-4 block text-sm font-semibold text-slate-600 dark:text-slate-300">
-          Amount (₱)
-          <input type="number" min={0} step="0.01" inputMode="decimal" className={`${inputClass} mt-1`} placeholder="0.00" value={charge} onChange={(e) => setCharge(e.target.value)} />
-        </label>
-      )}
-      <textarea rows={2} className={`${inputClass} mt-4`} placeholder="Note for the group (optional), e.g. “Swapped for a new 7420”" value={note} onChange={(e) => setNote(e.target.value)} />
-
+      <p className="mt-5 rounded-xl bg-green-50 p-4 text-sm text-slate-700 dark:bg-green-900/20 dark:text-slate-200">
+        {report.kind === 'missing'
+          ? 'Give the group another one from the lab inventory.'
+          : 'Take back the broken one and give the group a working one from the lab inventory.'}
+      </p>
+      <textarea rows={2} className={`${inputClass} mt-4`} placeholder="Note (optional), e.g. “Swapped for a new 7420”" value={note} onChange={(e) => setNote(e.target.value)} />
       {error && <p className="mt-3 text-sm text-flag">{error}</p>}
       <div className="mt-6 flex justify-end">
-        <button onClick={save} disabled={busy || (choice === 'charged' && !(Number(charge) > 0))} className={primaryButton}>
-          {busy ? 'Saving…' : 'Save'}
+        <button onClick={save} disabled={busy} className={primaryButton}>
+          {busy ? 'Saving…' : 'Mark as replaced'}
         </button>
       </div>
     </Modal>
