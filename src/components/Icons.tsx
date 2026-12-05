@@ -45,7 +45,7 @@ export const FlaskLogo = ({ className = 'h-8 w-8' }: P) => (
 // "Lab" strong, "Track" in brand blue.
 export const Wordmark = ({ className = 'text-lg' }: { className?: string }) => (
   <span className={`font-display font-bold tracking-tight text-slate-800 dark:text-white ${className}`}>
-    Lab<span className="text-brand">Track</span>
+    Lab<span className="text-brand dark:text-brand-pastel">Track</span>
   </span>
 )
 

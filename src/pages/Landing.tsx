@@ -9,13 +9,6 @@ const STEPS = [
   { n: 4, title: 'Return & check', text: 'Items come back, the NAS checks them, and the ID goes back to the leader.' },
 ]
 
-const ROLES = [
-  { who: 'Students', tone: 'bg-sky-100 text-sky-700', points: ['Join a class with a code', 'Request materials as a group', 'Report broken items right away', 'See grades and attendance'] },
-  { who: 'Teachers', tone: 'bg-indigo-100 text-indigo-700', points: ['Post experiments and manuals', 'Make groups and pick leaders', 'Take attendance on a calendar', 'Grade in one table, export to Excel'] },
-  { who: 'NAS', tone: 'bg-cyan-100 text-cyan-700', points: ['One desk for every request', 'Scan a QR code to open a request', 'Live stock while approving', 'Return reminders when items are late'] },
-  { who: 'Admin', tone: 'bg-violet-100 text-violet-700', points: ['Stock for each lab', 'Low-stock alerts', 'Review damage reports', 'Send charges to accounting'] },
-]
-
 // Public home page, shown before signing in.
 export default function Landing() {
   return (
@@ -41,7 +34,7 @@ export default function Landing() {
         <div className="animate-rise">
           <p className="mb-4 inline-block rounded-full bg-white/80 px-4 py-1 text-sm font-semibold text-brand shadow-sm dark:bg-card-dark">For CIT engineering labs</p>
           <h1 className="font-display text-4xl leading-tight font-bold text-slate-800 md:text-5xl dark:text-white">
-            Borrow lab materials <span className="text-brand">without the paper slips.</span>
+            Borrow lab materials <span className="text-brand dark:text-brand-pastel">without the paper slips.</span>
           </h1>
           <p className="mt-5 max-w-md text-lg text-slate-600 dark:text-slate-300">
             LabTrack connects students, teachers and the lab desk: requests, stock, returns, attendance and grades in one place.
@@ -50,7 +43,7 @@ export default function Landing() {
             <Link to="/sign-up" className="rounded-full bg-brand px-7 py-3 font-semibold text-white shadow-lg shadow-blue-200 transition hover:-translate-y-0.5 hover:bg-brand-dark dark:shadow-none">
               Get started
             </Link>
-            <Link to="/sign-in" className="rounded-full border-2 border-brand bg-white/70 px-7 py-3 font-semibold text-brand transition hover:-translate-y-0.5 dark:bg-transparent">
+            <Link to="/sign-in" className="rounded-full border-2 border-brand bg-white/70 px-7 py-3 font-semibold text-brand transition hover:-translate-y-0.5 dark:border-brand-pastel dark:bg-transparent dark:text-brand-pastel">
               I have an account
             </Link>
           </div>
@@ -111,7 +104,7 @@ export default function Landing() {
         <ol className="grid gap-4 md:grid-cols-4">
           {STEPS.map((s) => (
             <li key={s.n} className="lift rounded-2xl bg-white/85 p-6 shadow-sm backdrop-blur dark:bg-card-dark/90">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-soft font-display font-bold text-brand dark:bg-slate-700">{s.n}</span>
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-soft font-display font-bold text-brand dark:bg-slate-700 dark:text-brand-pastel">{s.n}</span>
               <p className="mt-4 font-display font-semibold text-slate-800 dark:text-white">{s.title}</p>
               <p className="mt-1 text-sm text-slate-500">{s.text}</p>
             </li>
@@ -119,26 +112,7 @@ export default function Landing() {
         </ol>
       </section>
 
-      <section className="mx-auto max-w-6xl px-6 pb-20">
-        <h2 className="mb-8 text-center font-display text-2xl font-bold text-slate-800 md:text-3xl dark:text-white">Made for everyone in the lab</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {ROLES.map((r) => (
-            <div key={r.who} className="lift rounded-2xl bg-white/85 p-6 shadow-sm backdrop-blur dark:bg-card-dark/90">
-              <span className={`rounded-full px-3 py-1 text-xs font-bold ${r.tone}`}>{r.who}</span>
-              <ul className="mt-4 space-y-2 text-sm text-slate-600 dark:text-slate-300">
-                {r.points.map((p) => (
-                  <li key={p} className="flex gap-2">
-                    <span className="text-brand">✓</span>
-                    {p}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-4xl px-6 pb-16">
+      <section className="mx-auto max-w-4xl px-6 pb-20">
         <div className="rounded-3xl bg-gradient-to-br from-brand-pastel to-brand p-10 text-center text-white shadow-xl shadow-blue-200 dark:shadow-none">
           <h2 className="font-display text-2xl font-bold md:text-3xl">Ready for your next lab?</h2>
           <p className="mt-2 text-white/90">Sign up with your school email. Your teacher gives you the class code.</p>
@@ -148,7 +122,6 @@ export default function Landing() {
         </div>
       </section>
 
-      <footer className="pb-10 text-center text-sm text-slate-400">LabTrack · Cebu Institute of Technology – University · School project</footer>
     </div>
   )
 }
