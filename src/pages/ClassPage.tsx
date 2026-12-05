@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
-import type { ClassRow } from '../lib/types'
+import { formatLabDate, type ClassRow, type Experiment } from '../lib/types'
+import ManualCard from '../components/ManualCard'
 import { FlaskTile } from '../components/ClassCard'
 
 type Member = { student_id: string; joined_at: string; profiles: { full_name: string; email: string } | null }
@@ -13,6 +14,7 @@ export default function ClassPage() {
   const [cls, setCls] = useState<ClassRow | null | undefined>(undefined)
   const [teacher, setTeacher] = useState<{ full_name: string; email: string } | null>(null)
   const [members, setMembers] = useState<Member[]>([])
+  const [experiments, setExperiments] = useState<(Experiment & { experiment_materials: { count: number }[] })[]>([])
   const [copied, setCopied] = useState(false)
   const isOwner = !!cls && cls.faculty_id === session?.user.id
 
@@ -20,14 +22,21 @@ export default function ClassPage() {
     const { data } = await supabase.from('classes').select('*').eq('id', id).maybeSingle()
     setCls(data as ClassRow | null)
     if (!data) return
-    const [{ data: t }, { data: m }] = await Promise.all([
+    const [{ data: t }, { data: m }, { data: e }] = await Promise.all([
       supabase.from('profiles').select('full_name, email').eq('id', data.faculty_id).maybeSingle(),
       supabase
         .from('class_members')
         .select('student_id, joined_at, profiles(full_name, email)')
         .eq('class_id', id)
         .order('joined_at'),
+      supabase
+        .from('experiments')
+        .select('*, experiment_materials(count)')
+        .eq('class_id', id)
+        .order('lab_date', { ascending: true, nullsFirst: false })
+        .order('created_at'),
     ])
+    setExperiments((e as typeof experiments) ?? [])
     setTeacher(t)
     setMembers((m as unknown as Member[]) ?? [])
   }, [id])
@@ -89,13 +98,43 @@ export default function ClassPage() {
         </section>
       )}
 
-      <section className="rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark">
-        <h2 className="font-display text-lg font-semibold text-slate-800 dark:text-white">Experiments</h2>
-        <p className="mt-2 text-sm text-slate-400">
-          {isOwner
-            ? 'Adding experiments, with their materials and lab manual PDF, is the next feature.'
-            : 'Your teacher has not added experiments yet.'}
-        </p>
+      <ManualCard cls={cls} isOwner={isOwner} onChange={load} />
+
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-display text-lg font-semibold text-slate-800 dark:text-white">
+            Experiments <span className="text-slate-400">({experiments.length})</span>
+          </h2>
+        </div>
+        <div className="space-y-3">
+          {experiments.map((x, i) => (
+            <Link
+              key={x.id}
+              to={`/classes/${cls.id}/experiments/${x.id}`}
+              className="flex items-center gap-4 rounded-2xl bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-card-dark"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-100 font-display font-bold text-link">{i + 1}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-display font-semibold text-slate-800 dark:text-white">{x.title}</p>
+                <p className="text-sm text-slate-500">
+                  {formatLabDate(x.lab_date)} · {x.experiment_materials[0]?.count ?? 0} materials
+                </p>
+              </div>
+              <span className="hidden rounded-full border-2 border-brand px-6 py-1.5 text-sm font-semibold text-brand sm:inline">View</span>
+            </Link>
+          ))}
+          {isOwner && (
+            <Link
+              to={`/classes/${cls.id}/experiments/new`}
+              className="flex h-20 items-center justify-center rounded-2xl border-4 border-dashed border-slate-300 font-display text-lg font-semibold text-slate-400 hover:border-slate-400 hover:text-slate-500 dark:border-slate-600"
+            >
+              + Add experiment
+            </Link>
+          )}
+          {!isOwner && experiments.length === 0 && (
+            <p className="rounded-2xl bg-white p-6 text-sm text-slate-400 shadow-sm dark:bg-card-dark">Your teacher has not added experiments yet.</p>
+          )}
+        </div>
       </section>
 
       {isOwner && (

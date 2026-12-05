@@ -21,6 +21,7 @@ export type ClassRow = {
   join_code: string
   faculty_id: string
   archived: boolean
+  manual_path: string | null
   created_at: string
 }
 
@@ -36,4 +37,30 @@ export const ROLE_COLOR: Record<Role, string> = {
   faculty: 'bg-link',
   nas: 'bg-orange-400',
   admin: 'bg-violet-500',
+}
+
+export type Experiment = {
+  id: string
+  class_id: string
+  title: string
+  description: string
+  notes: string
+  lab_date: string | null
+  manual_path: string | null
+  created_at: string
+}
+
+export type Material = {
+  id?: string
+  experiment_id?: string
+  item_name: string
+  quantity: number
+  position?: number
+}
+
+export function formatLabDate(d: string | null) {
+  if (!d) return 'No date yet'
+  // Dates are stored as YYYY-MM-DD; build them in local time so they don't shift a day.
+  const [y, m, day] = d.split('-').map(Number)
+  return new Date(y, m - 1, day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 }

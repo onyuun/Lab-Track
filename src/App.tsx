@@ -8,6 +8,8 @@ import ResetPassword from './pages/ResetPassword'
 import Classes from './pages/Classes'
 import ClassPage from './pages/ClassPage'
 import Requests from './pages/Requests'
+import ExperimentEditor from './pages/ExperimentEditor'
+import ExperimentPage from './pages/ExperimentPage'
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth()
@@ -31,6 +33,9 @@ export default function App() {
       >
         <Route path="/classes" element={<Classes />} />
         <Route path="/classes/:id" element={<ClassPage />} />
+        <Route path="/classes/:id/experiments/new" element={<ExperimentEditor />} />
+        <Route path="/classes/:id/experiments/:expId" element={<ExperimentPage />} />
+        <Route path="/classes/:id/experiments/:expId/edit" element={<ExperimentEditor />} />
         <Route path="/requests" element={<Requests />} />
       </Route>
       <Route path="*" element={<Navigate to="/classes" replace />} />
