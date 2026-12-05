@@ -1,45 +1,122 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import Pager, { PAGE_SIZE } from '../components/Pager'
+import { searchTerm, useDebounced } from '../lib/useDebounced'
 import { useAuth } from '../auth/AuthProvider'
 import Modal, { inputClass, primaryButton } from '../components/Modal'
-import { LAB_NAME, loadDepartments, loadStock, type Department, type StockRow } from '../lib/inventory'
+import { LAB_NAME, loadDepartments, loadLabSummary, withStock, type Department, type InventoryItem, type LabSummary, type StockRow } from '../lib/inventory'
 
-// Lab inventory per department. Only the Admin changes stock; NAS can look.
+const LAB_STYLE: Record<string, string> = {
+  CPE: 'from-sky-400 to-link',
+  CHEM: 'from-emerald-400 to-brand',
+  PHYS: 'from-violet-400 to-violet-600',
+}
+
+// Inventory home: one card per lab.
 export default function Inventory() {
   const { profile } = useAuth()
   const admin = profile?.role === 'admin'
   const [depts, setDepts] = useState<Department[]>([])
-  const [dept, setDept] = useState<number | null>(null)
-  const [rows, setRows] = useState<StockRow[] | null>(null)
-  const [query, setQuery] = useState('')
-  const [editing, setEditing] = useState<StockRow | 'new' | null>(null)
+  const [summary, setSummary] = useState<Map<number, LabSummary> | null>(null)
 
   useEffect(() => {
-    loadDepartments().then((d) => {
-      setDepts(d)
-      setDept(profile?.department_id ?? d[0]?.id ?? null)
-    })
-  }, [profile?.department_id])
-
-  const load = useCallback(() => {
-    if (dept) loadStock(dept).then(setRows)
-  }, [dept])
-  useEffect(() => {
-    setRows(null)
-    load()
-  }, [load])
-
-  const q = query.trim().toLowerCase()
-  const shown = (rows ?? []).filter((r) => !q || r.name.toLowerCase().includes(q) || r.asset_tags.toLowerCase().includes(q))
-  const low = (rows ?? []).filter((r) => r.total_qty > 0 && r.available === 0).length
-  const notSet = (rows ?? []).filter((r) => r.total_qty === 0).length
+    loadDepartments().then(setDepts)
+    loadLabSummary().then((rows) => setSummary(new Map(rows.map((r) => [r.department_id, r]))))
+  }, [])
 
   return (
     <div className="mx-auto max-w-6xl">
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <h1 className="font-display text-2xl font-bold text-slate-800 dark:text-white">Inventory</h1>
+      <p className="mb-6 text-slate-500">{admin ? 'Pick a lab to update its stock.' : 'Pick a lab to see what it has.'}</p>
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {depts.map((d) => {
+          const s = summary?.get(d.id)
+          return (
+            <Link key={d.id} to={`/inventory/${d.code.toLowerCase()}`} className="overflow-hidden rounded-2xl bg-white shadow-sm transition hover:shadow-md dark:bg-card-dark">
+              <div className={`flex h-24 items-end bg-gradient-to-br p-5 ${LAB_STYLE[d.code] ?? 'from-slate-400 to-slate-600'}`}>
+                <p className="font-display text-xl font-bold text-white">{LAB_NAME[d.code] ?? d.name}</p>
+              </div>
+              {!s ? (
+                <div className="h-20 animate-pulse" />
+              ) : (
+                <div className="grid grid-cols-3 gap-2 p-5 text-center">
+                  <div>
+                    <p className="font-display text-xl font-bold">{s.items.toLocaleString()}</p>
+                    <p className="text-xs text-slate-500">items</p>
+                  </div>
+                  <div>
+                    <p className="font-display text-xl font-bold">{s.out_now.toLocaleString()}</p>
+                    <p className="text-xs text-slate-500">out now</p>
+                  </div>
+                  <div>
+                    <p className={`font-display text-xl font-bold ${s.not_set ? 'text-amber-600' : ''}`}>{s.not_set.toLocaleString()}</p>
+                    <p className="text-xs text-slate-500">no stock set</p>
+                  </div>
+                </div>
+              )}
+            </Link>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+// One lab's inventory, 25 items at a time, searched on the server.
+export function LabInventory() {
+  const { lab = '' } = useParams()
+  const { profile } = useAuth()
+  const admin = profile?.role === 'admin'
+  const [dept, setDept] = useState<Department | null | undefined>(undefined)
+  const [rows, setRows] = useState<StockRow[] | null>(null)
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(0)
+  const [query, setQuery] = useState('')
+  const [kind, setKind] = useState<'all' | 'equipment' | 'component' | 'not_set'>('all')
+  const [editing, setEditing] = useState<StockRow | 'new' | null>(null)
+  const term = useDebounced(searchTerm(query))
+
+  useEffect(() => {
+    loadDepartments().then((d) => setDept(d.find((x) => x.code.toLowerCase() === lab) ?? null))
+  }, [lab])
+
+  const load = useCallback(async () => {
+    if (!dept) return
+    let q = supabase.from('inventory_items').select('*', { count: 'exact' }).eq('department_id', dept.id)
+    if (kind === 'not_set') q = q.eq('total_qty', 0)
+    else if (kind !== 'all') q = q.eq('kind', kind)
+    if (term) q = q.or(`name.ilike.*${term}*,asset_tags.ilike.*${term}*`)
+    const { data, count } = await q.order('name').range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
+    setRows(await withStock((data as InventoryItem[]) ?? []))
+    setTotal(count ?? 0)
+  }, [dept, kind, term, page])
+
+  useEffect(() => {
+    load()
+  }, [load])
+  useEffect(() => {
+    setPage(0)
+  }, [kind, term])
+
+  if (dept === null) return <p className="mx-auto max-w-6xl text-slate-500">That lab doesn't exist.</p>
+  const shown = rows ?? []
+  const FILTERS = [
+    ['all', 'All'],
+    ['component', 'Components'],
+    ['equipment', 'Equipment'],
+    ['not_set', 'No stock set'],
+  ] as const
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <Link to="/inventory" className="text-sm font-semibold text-link">
+        ← All labs
+      </Link>
+      <div className="mt-2 mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-bold text-slate-800 dark:text-white">Inventory</h1>
-          <p className="text-slate-500">{admin ? 'Keep the stock up to date. Teachers and leaders pick from this list.' : 'What the lab has, and how much is free right now.'}</p>
+          <h1 className="font-display text-2xl font-bold text-slate-800 dark:text-white">{dept ? LAB_NAME[dept.code] ?? dept.name : '…'}</h1>
+          <p className="text-slate-500">{admin ? 'Tap an item to update its stock.' : 'How much is free right now.'}</p>
         </div>
         {admin && (
           <button onClick={() => setEditing('new')} className={primaryButton}>
@@ -49,12 +126,14 @@ export default function Inventory() {
       </div>
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex self-start rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
-          {depts.map((d) => (
-            <button key={d.id} onClick={() => setDept(d.id)} className={`rounded-full px-4 py-1.5 text-sm font-semibold ${dept === d.id ? 'bg-brand text-white' : 'text-slate-500'}`}>
-              {LAB_NAME[d.code] ?? d.name}
-            </button>
-          ))}
+        <div className="-mx-4 overflow-x-auto px-4">
+          <div className="inline-flex rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
+            {FILTERS.map(([k, l]) => (
+              <button key={k} onClick={() => setKind(k)} className={`whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold ${kind === k ? 'bg-brand text-white' : 'text-slate-500'}`}>
+                {l}
+              </button>
+            ))}
+          </div>
         </div>
         <input
           className="w-full rounded-full bg-white px-5 py-2 text-sm shadow-sm outline-none sm:w-72 dark:bg-card-dark"
@@ -64,22 +143,11 @@ export default function Inventory() {
         />
       </div>
 
-      {admin && notSet > 0 && (
-        <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
-          {notSet} item{notSet > 1 ? 's have' : ' has'} no stock yet. Tap an item to set how many the lab has.
-        </p>
-      )}
-      {low > 0 && (
-        <p className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
-          {low} item{low > 1 ? 's are' : ' is'} fully in use right now.
-        </p>
-      )}
-
       {rows === null ? (
         <div className="h-24 animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
       ) : shown.length === 0 ? (
         <div className="rounded-2xl bg-white p-8 text-center text-slate-400 shadow-sm dark:bg-card-dark">
-          {rows.length === 0 ? (admin ? 'No items yet. Tap + Add item.' : 'This lab has no items listed yet.') : 'No items match.'}
+          {term || kind !== 'all' ? 'No items match.' : admin ? 'No items yet. Tap + Add item.' : 'This lab has no items listed yet.'}
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl bg-white shadow-sm dark:bg-card-dark">
@@ -118,10 +186,12 @@ export default function Inventory() {
         </div>
       )}
 
+      <Pager page={page} total={total} onPage={setPage} />
+
       {editing && dept && (
         <ItemEditor
           item={editing === 'new' ? null : editing}
-          departmentId={dept}
+          departmentId={dept.id}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null)

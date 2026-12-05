@@ -4,7 +4,6 @@ import { supabase } from '../lib/supabase'
 import { inputClass, primaryButton } from '../components/Modal'
 import type { Experiment, Material } from '../lib/types'
 import ItemPicker from '../components/ItemPicker'
-import { loadItems, type InventoryItem } from '../lib/inventory'
 
 const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
 
@@ -20,7 +19,7 @@ export default function RequestForm() {
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [inventory, setInventory] = useState<InventoryItem[]>([])
+  const [deptId, setDeptId] = useState<number | null>(null)
 
   useEffect(() => {
     supabase
@@ -28,7 +27,7 @@ export default function RequestForm() {
       .select('department_id')
       .eq('id', classId)
       .maybeSingle()
-      .then(({ data }) => loadItems(data?.department_id ?? null).then(setInventory))
+      .then(({ data }) => setDeptId(data?.department_id ?? null))
   }, [classId])
 
   useEffect(() => {
@@ -114,7 +113,7 @@ export default function RequestForm() {
               />
               {r.is_extra ? (
                 <ItemPicker
-                  items={inventory}
+                  departmentId={deptId}
                   value={{ item_id: r.item_id, item_name: r.item_name }}
                   onChange={(v) => setRow(i, v)}
                   label={`Item ${i + 1}`}

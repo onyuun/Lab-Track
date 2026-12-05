@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
+import { supabase } from '../lib/supabase'
+import { useDebounced } from '../lib/useDebounced'
 import type { InventoryItem } from '../lib/inventory'
 
-// Search the lab's inventory and pick an item. Anything not listed can be typed as "Other".
+// Search the lab's inventory (on the server, so it works with thousands of items) and pick one.
+// Anything not listed can be typed as "Other".
 export default function ItemPicker({
-  items,
+  departmentId,
   value,
   onChange,
   label,
   placeholder = 'Search items, e.g. 7408',
 }: {
-  items: InventoryItem[]
+  departmentId: number | null
   value: { item_id: string | null; item_name: string }
   onChange: (v: { item_id: string | null; item_name: string }) => void
   label: string
@@ -27,9 +30,22 @@ export default function ItemPicker({
     return () => document.removeEventListener('mousedown', close)
   }, [])
 
+  const [matches, setMatches] = useState<InventoryItem[]>([])
+  const term = useDebounced(query.trim(), 200)
+  useEffect(() => {
+    if (!open) return
+    let req = supabase.from('inventory_items').select('*').order('name').limit(8)
+    if (departmentId) req = req.eq('department_id', departmentId)
+    if (term) req = req.ilike('name', `%${term.replace(/[%_\\]/g, '')}%`)
+    let live = true
+    req.then(({ data }) => live && setMatches((data as InventoryItem[]) ?? []))
+    return () => {
+      live = false
+    }
+  }, [term, open, departmentId])
+
   const q = query.trim().toLowerCase()
-  const matches = items.filter((i) => !q || i.name.toLowerCase().includes(q)).slice(0, 8)
-  const exact = items.some((i) => i.name.toLowerCase() === q)
+  const exact = matches.some((i) => i.name.toLowerCase() === q)
   const options: { item: InventoryItem | null; text: string }[] = [
     ...matches.map((i) => ({ item: i, text: i.name })),
     ...(q && !exact ? [{ item: null, text: query.trim() }] : []),

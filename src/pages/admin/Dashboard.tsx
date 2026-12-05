@@ -3,14 +3,17 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { personName, STATUS_LABEL, type ClassRow, type Person, type RequestStatus, type Role } from '../../lib/types'
 
+type Teacher = Person & { classes: (ClassRow & { class_members: { count: number }[] })[] }
 type Data = {
-  people: (Person & { role: Role })[]
-  classes: (ClassRow & { class_members: { count: number }[] })[]
-  requests: { status: RequestStatus; created_at: string }[]
+  counts: { classes: number; faculty: number; student: number; nas: number }
+  teachers: Teacher[]
+  requests: { status: RequestStatus }[]
+  outNow: number
   toReview: number
   stockNotSet: number
 }
 
+const TEACHERS_SHOWN = 6
 const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
 const STAGES: RequestStatus[] = ['submitted', 'approved', 'released', 'returned', 'cleared', 'flagged', 'rejected', 'cancelled']
 
@@ -36,18 +39,32 @@ export default function Dashboard() {
 
   useEffect(() => {
     const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString()
+    const head = { count: 'exact' as const, head: true }
+    const people = (role: Role) => supabase.from('profiles').select('id', head).eq('email_verified', true).eq('role', role)
     Promise.all([
-      supabase.from('profiles').select('id, full_name, email, role').eq('email_verified', true),
-      supabase.from('classes').select('*, class_members(count)').order('subject_code'),
-      supabase.from('material_requests').select('status, created_at').gte('created_at', weekAgo),
-      supabase.from('request_findings').select('id', { count: 'exact', head: true }).is('sent_at', null).is('dismissed_at', null),
-      supabase.from('inventory_items').select('id', { count: 'exact', head: true }).eq('total_qty', 0),
-    ]).then(([p, c, r, f, i]) =>
+      supabase.from('classes').select('id', head).eq('archived', false),
+      people('faculty'),
+      people('student'),
+      people('nas'),
+      // Only a handful of teachers here; the full list lives in People.
+      supabase
+        .from('profiles')
+        .select('id, full_name, email, classes!classes_faculty_id_fkey(id, subject_code, section, archived, class_members(count))')
+        .eq('email_verified', true)
+        .eq('role', 'faculty')
+        .order('full_name')
+        .limit(TEACHERS_SHOWN),
+      supabase.from('material_requests').select('status').gte('created_at', weekAgo).limit(5000),
+      supabase.from('material_requests').select('id', head).eq('status', 'released'),
+      supabase.from('request_findings').select('id', head).is('sent_at', null).is('dismissed_at', null),
+      supabase.from('inventory_items').select('id', head).eq('total_qty', 0),
+    ]).then(([c, f, st, n, t, r, o, fi, i]) =>
       setD({
-        people: (p.data as Data['people']) ?? [],
-        classes: (c.data as Data['classes']) ?? [],
+        counts: { classes: c.count ?? 0, faculty: f.count ?? 0, student: st.count ?? 0, nas: n.count ?? 0 },
+        teachers: ((t.data as Teacher[]) ?? []).map((x) => ({ ...x, classes: (x.classes ?? []).filter((k) => !k.archived) })),
         requests: (r.data as Data['requests']) ?? [],
-        toReview: f.count ?? 0,
+        outNow: o.count ?? 0,
+        toReview: fi.count ?? 0,
         stockNotSet: i.count ?? 0,
       }),
     )
@@ -55,11 +72,10 @@ export default function Dashboard() {
 
   if (!d) return <div className="mx-auto h-40 max-w-6xl animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
 
-  const byRole = (r: Role) => d.people.filter((p) => p.role === r)
-  const teachers = byRole('faculty')
+  const { teachers } = d
   const byStage = STAGES.map((s) => ({ s, n: d.requests.filter((r) => r.status === s).length })).filter((x) => x.n > 0)
   const max = Math.max(1, ...byStage.map((x) => x.n))
-  const outNow = d.requests.filter((r) => r.status === 'released').length
+  const fmt = (n: number) => n.toLocaleString()
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -69,15 +85,15 @@ export default function Dashboard() {
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <Stat label="Classes" value={d.classes.length} to="/classes" />
-        <Stat label="Teachers" value={teachers.length} to="/admin/people?role=faculty" />
-        <Stat label="Students" value={byRole('student').length} to="/admin/people?role=student" />
-        <Stat label="NAS" value={byRole('nas').length} to="/admin/people?role=nas" />
+        <Stat label="Classes" value={fmt(d.counts.classes)} to="/classes" />
+        <Stat label="Teachers" value={fmt(d.counts.faculty)} to="/admin/people?role=faculty" />
+        <Stat label="Students" value={fmt(d.counts.student)} to="/admin/people?role=student" />
+        <Stat label="NAS" value={fmt(d.counts.nas)} to="/admin/people?role=nas" />
       </div>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
         <Stat label="Reports to review" value={d.toReview} to="/admin/reports" tone={d.toReview ? 'text-flag' : undefined} />
-        <Stat label="Requests with items out" value={outNow} to="/desk" />
+        <Stat label="Requests with items out" value={fmt(d.outNow)} to="/desk" />
         <Stat label="Inventory items without stock" value={d.stockNotSet} to="/inventory" tone={d.stockNotSet ? 'text-amber-600' : undefined} />
       </div>
 
@@ -103,16 +119,25 @@ export default function Dashboard() {
         </section>
 
         <section className={card}>
-          <h2 className="mb-4 font-display font-semibold text-slate-800 dark:text-white">Teachers and their classes</h2>
+          <div className="mb-4 flex items-baseline justify-between gap-3">
+            <h2 className="font-display font-semibold text-slate-800 dark:text-white">Teachers and their classes</h2>
+            {d.counts.faculty > TEACHERS_SHOWN && (
+              <Link to="/admin/people?role=faculty" className="text-sm font-semibold text-link">
+                See all {fmt(d.counts.faculty)}
+              </Link>
+            )}
+          </div>
           {teachers.length === 0 ? (
             <p className="text-sm text-slate-400">No teachers yet. Make someone a teacher under People.</p>
           ) : (
             <ul className="divide-y divide-slate-100 dark:divide-slate-700">
               {teachers.map((t) => {
-                const mine = d.classes.filter((c) => c.faculty_id === t.id)
+                const mine = t.classes
                 return (
                   <li key={t.id} className="py-3">
-                    <p className="font-medium">{personName(t)}</p>
+                    <Link to={`/classes?teacher=${t.id}`} className="font-medium hover:text-link">
+                      {personName(t)}
+                    </Link>
                     {mine.length === 0 ? (
                       <p className="text-sm text-slate-400">No classes yet</p>
                     ) : (

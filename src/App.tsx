@@ -4,7 +4,7 @@ import { useAuth } from './auth/AuthProvider'
 import { isStaff } from './lib/types'
 import Desk from './pages/Desk'
 import Charges from './pages/Charges'
-import Inventory from './pages/Inventory'
+import Inventory, { LabInventory } from './pages/Inventory'
 import Dashboard from './pages/admin/Dashboard'
 import People from './pages/admin/People'
 import AppShell from './components/AppShell'
@@ -52,6 +52,7 @@ export default function App() {
         <Route path="/admin/people" element={<People />} />
         <Route path="/admin/reports" element={<Charges />} />
         <Route path="/inventory" element={<Inventory />} />
+        <Route path="/inventory/:lab" element={<LabInventory />} />
         <Route path="/classes" element={<Classes />} />
         <Route path="/classes/:id" element={<ClassPage />} />
         <Route path="/classes/:id/experiments/new" element={<ExperimentEditor />} />

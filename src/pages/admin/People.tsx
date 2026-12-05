@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import Pager, { PAGE_SIZE } from '../../components/Pager'
+import { searchTerm, useDebounced } from '../../lib/useDebounced'
 import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
@@ -35,20 +37,47 @@ export default function People() {
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState('')
-  const [unverified, setUnverified] = useState(0)
 
+  const [page, setPage] = useState(0)
+  const [total, setTotal] = useState(0)
+  const [counts, setCounts] = useState<Record<string, number>>({})
+  const term = useDebounced(searchTerm(query))
+
+  // One page at a time, filtered and searched on the server.
   const load = useCallback(async () => {
-    const { data } = await supabase.from('profiles').select('id, email, full_name, id_number, role, department_id, email_verified, programs(name)').order('full_name')
-    const all = (data as unknown as (Row & { email_verified: boolean })[]) ?? []
-    // Sign-ups that never entered their email code aren't real accounts yet.
-    setRows(all.filter((p) => p.email_verified))
-    setUnverified(all.filter((p) => !p.email_verified).length)
+    let q = supabase
+      .from('profiles')
+      .select('id, email, full_name, id_number, role, department_id, programs(name)', { count: 'exact' })
+      .eq('email_verified', true)
+    if (filter !== 'all') q = q.eq('role', filter)
+    if (term) q = q.or(`full_name.ilike.*${term}*,email.ilike.*${term}*,id_number.ilike.*${term}*`)
+    const { data, count } = await q.order('full_name').range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
+    setRows((data as unknown as Row[]) ?? [])
+    setTotal(count ?? 0)
+  }, [filter, term, page])
+
+  const loadCounts = useCallback(async () => {
+    const res = await Promise.all(
+      ROLES.map(async (r) => {
+        let q = supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('email_verified', true)
+        if (r.key !== 'all') q = q.eq('role', r.key)
+        const { count } = await q
+        return [r.key, count ?? 0] as const
+      }),
+    )
+    setCounts(Object.fromEntries(res))
   }, [])
 
   useEffect(() => {
     load()
-    loadDepartments().then(setDepts)
   }, [load])
+  useEffect(() => {
+    setPage(0)
+  }, [filter, term])
+  useEffect(() => {
+    loadCounts()
+    loadDepartments().then(setDepts)
+  }, [loadCounts])
 
   async function change(p: Row, role: Role, department: number | null) {
     setSaving(p.id)
@@ -57,12 +86,10 @@ export default function People() {
     setSaving('')
     if (error) setError(error.message)
     load()
+    loadCounts()
   }
 
-  const q = query.trim().toLowerCase()
-  const shown = (rows ?? []).filter(
-    (r) => (filter === 'all' || r.role === filter) && (!q || [r.full_name, r.email, r.id_number].some((x) => x?.toLowerCase().includes(q))),
-  )
+  const shown = rows ?? []
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -79,7 +106,7 @@ export default function People() {
                 className={`whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold ${filter === r.key ? 'bg-brand text-white' : 'text-slate-500'}`}
               >
                 {r.label}
-                {rows && <span className="ml-1 opacity-70">{r.key === 'all' ? rows.length : rows.filter((x) => x.role === r.key).length}</span>}
+                {counts[r.key] != null && <span className="ml-1 opacity-70">{counts[r.key].toLocaleString()}</span>}
               </button>
             ))}
           </div>
@@ -93,11 +120,6 @@ export default function People() {
       </div>
 
       {error && <p className="mb-3 text-sm text-flag">{error}</p>}
-      {unverified > 0 && (
-        <p className="mb-3 text-sm text-slate-500">
-          {unverified} sign-up{unverified > 1 ? 's haven’t' : ' hasn’t'} verified their email yet, so {unverified > 1 ? 'they’re' : 'it’s'} hidden.
-        </p>
-      )}
 
       {rows === null ? (
         <div className="h-24 animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
@@ -154,6 +176,7 @@ export default function People() {
           ))}
         </ul>
       )}
+      <Pager page={page} total={total} onPage={setPage} />
     </div>
   )
 }

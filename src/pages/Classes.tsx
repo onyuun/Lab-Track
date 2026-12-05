@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import Pager, { PAGE_SIZE } from '../components/Pager'
+import { searchTerm, useDebounced } from '../lib/useDebounced'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import type { ClassRow } from '../lib/types'
@@ -15,25 +17,63 @@ export default function Classes() {
   const navigate = useNavigate()
   const isFaculty = profile?.role === 'faculty'
   const overseer = profile?.role === 'nas' || profile?.role === 'admin' // sees every class, teaches none
-  const [teacherFilter, setTeacherFilter] = useState('')
+  const [params, setParams] = useSearchParams()
+  const teacherId = params.get('teacher') ?? ''
+  const [query, setQuery] = useState('')
+  const [lab, setLab] = useState<number | 0>(0)
+  const [depts, setDepts] = useState<Department[]>([])
+  const [page, setPage] = useState(0)
+  const [count, setCount] = useState(0)
   const [classes, setClasses] = useState<ClassRow[] | null>(null)
   const [error, setError] = useState('')
   const [dialog, setDialog] = useState<'join' | 'create' | null>(null)
+  const term = searchTerm(useDebounced(query))
 
   const load = useCallback(async () => {
     // Security rules only return the classes this person teaches or has joined.
-    const { data, error } = await supabase
+    let q = supabase
       .from('classes')
-      .select('*, profiles!classes_faculty_id_fkey(full_name, email)')
+      .select('*, profiles!classes_faculty_id_fkey(full_name, email)', overseer ? { count: 'exact' } : undefined)
       .eq('archived', false)
       .order('created_at', { ascending: false })
+    if (overseer) {
+      if (teacherId) q = q.eq('faculty_id', teacherId)
+      if (lab) q = q.eq('department_id', lab)
+      if (term) {
+        // Match the subject, section, or the teacher's name / email.
+        const { data: who } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('role', 'faculty')
+          .or(`full_name.ilike.*${term}*,email.ilike.*${term}*`)
+          .limit(100)
+        const ids = ((who as { id: string }[]) ?? []).map((x) => x.id)
+        const base = `subject_code.ilike.*${term}*,subject_name.ilike.*${term}*,section.ilike.*${term}*`
+        q = q.or(ids.length ? `${base},faculty_id.in.(${ids.join(',')})` : base)
+      }
+      q = q.range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
+    }
+    const { data, error, count: c } = await q
     if (error) setError(error.message)
     setClasses((data as ClassRow[]) ?? [])
-  }, [])
+    setCount(c ?? 0)
+  }, [overseer, teacherId, lab, term, page])
 
   useEffect(() => {
     load()
   }, [load])
+
+  useEffect(() => {
+    setPage(0)
+  }, [teacherId, lab, term])
+
+  useEffect(() => {
+    if (overseer) loadDepartments().then(setDepts)
+  }, [overseer])
+
+  const chip = (on: boolean) =>
+    `rounded-full px-4 py-1.5 text-sm font-semibold ${on ? 'bg-brand text-white' : 'bg-white text-slate-500 shadow-sm dark:bg-card-dark'}`
+  const teacherName = teacherId && classes?.[0]?.faculty_id === teacherId ? classes[0].profiles?.full_name || classes[0].profiles?.email : ''
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -41,34 +81,48 @@ export default function Classes() {
         {overseer ? 'All classes' : isFaculty ? 'Classes you teach' : 'Active Classes'}
       </h2>
       {error && <p className="mb-4 text-flag">{error}</p>}
-      {overseer && classes && classes.length > 0 && (
-        <select
-          className="mb-5 rounded-full bg-white px-4 py-2 text-sm shadow-sm dark:bg-card-dark"
-          value={teacherFilter}
-          onChange={(e) => setTeacherFilter(e.target.value)}
-          aria-label="Filter by teacher"
-        >
-          <option value="">All teachers</option>
-          {[...new Map(classes.map((c) => [c.faculty_id, c.profiles])).entries()].map(([id, p]) => (
-            <option key={id} value={id}>
-              {p?.full_name || p?.email || 'Unknown'}
-            </option>
-          ))}
-        </select>
+      {overseer && (
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap gap-2">
+            <button className={chip(lab === 0)} onClick={() => setLab(0)}>
+              All labs
+            </button>
+            {depts.map((d) => (
+              <button key={d.id} className={chip(lab === d.id)} onClick={() => setLab(d.id)}>
+                {LAB_NAME[d.code] ?? d.name}
+              </button>
+            ))}
+          </div>
+          <input
+            className="w-full rounded-full bg-white px-5 py-2 text-sm shadow-sm outline-none sm:w-72 dark:bg-card-dark"
+            placeholder="Search subject, section or teacher"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+      )}
+      {overseer && teacherId && (
+        <p className="mb-4 text-sm text-slate-500">
+          Showing classes of <b>{teacherName || 'one teacher'}</b>.{' '}
+          <button className="font-semibold text-link" onClick={() => setParams({})}>
+            Show all teachers
+          </button>
+        </p>
       )}
 
       <div className="grid gap-5 md:grid-cols-2">
         {classes === null
           ? [0, 1].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />)
-          : classes
-              .filter((c) => !teacherFilter || c.faculty_id === teacherFilter)
-              .map((c) => <ClassCard key={c.id} c={c} showTeacher={overseer} />)}
+          : classes.map((c) => <ClassCard key={c.id} c={c} showTeacher={overseer} />)}
         {!overseer && (
           <button onClick={() => setDialog(isFaculty ? 'create' : 'join')} className={dashedCard}>
             {isFaculty ? '+ Create class' : '+ Join class'}
           </button>
         )}
       </div>
+
+      {overseer && <Pager page={page} total={count} onPage={setPage} />}
+      {overseer && classes?.length === 0 && <p className="mt-6 text-sm text-slate-400">No classes match.</p>}
 
       {classes?.length === 0 && !overseer && (
         <p className="mt-6 text-sm text-slate-400">

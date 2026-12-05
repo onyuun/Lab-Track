@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
+import Pager, { PAGE_SIZE } from '../components/Pager'
+import { searchTerm, useDebounced } from '../lib/useDebounced'
 import { formatWhen, isStaff, personName, peso, type Finding, type Person } from '../lib/types'
 
 type Row = Finding & {
@@ -25,20 +27,42 @@ export default function Charges() {
   const [tab, setTab] = useState<'todo' | 'sent' | 'dismissed'>('todo')
   const [query, setQuery] = useState('')
 
+  const [page, setPage] = useState(0)
+  const [count, setCount] = useState(0)
+  const term = searchTerm(useDebounced(query))
+
   const load = useCallback(async () => {
-    const { data } = await supabase
+    let q = supabase
       .from('request_findings')
-      .select('*, material_requests(groups(name), classes(subject_code, section), experiments(title))')
+      .select('*, material_requests(groups(name), classes(subject_code, section), experiments(title))', { count: 'exact' })
       .order('created_at', { ascending: false })
-      .limit(500)
+    if (tab === 'sent') q = q.not('sent_at', 'is', null)
+    else if (tab === 'dismissed') q = q.not('dismissed_at', 'is', null)
+    else q = q.is('sent_at', null).is('dismissed_at', null)
+    if (term) {
+      // Match the item name, or the leader's name / email / ID number.
+      const { data: who } = await supabase
+        .from('profiles')
+        .select('id')
+        .or(`full_name.ilike.*${term}*,email.ilike.*${term}*,id_number.ilike.*${term}*`)
+        .limit(200)
+      const ids = ((who as { id: string }[]) ?? []).map((x) => x.id)
+      q = q.or(ids.length ? `item_name.ilike.*${term}*,charged_to.in.(${ids.join(',')})` : `item_name.ilike.*${term}*`)
+    }
+    const { data, count: c } = await q.range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
     const list = (data as Row[]) ?? []
     setRows(list)
+    setCount(c ?? 0)
     const ids = [...new Set(list.map((r) => r.charged_to))]
     if (ids.length) {
       const { data: p } = await supabase.from('profiles').select('id, full_name, email, id_number').in('id', ids)
       setPeople(new Map(((p as Person[]) ?? []).map((x) => [x.id, x])))
     }
-  }, [])
+  }, [tab, term, page])
+
+  useEffect(() => {
+    setPage(0)
+  }, [tab, term])
 
   useEffect(() => {
     load()
@@ -64,14 +88,7 @@ export default function Charges() {
     else load()
   }
 
-  const q = query.trim().toLowerCase()
-  const shown = (rows ?? []).filter((r) => {
-    const state = r.sent_at ? 'sent' : r.dismissed_at ? 'dismissed' : 'todo'
-    if (state !== tab) return false
-    if (!q) return true
-    const p = people.get(r.charged_to)
-    return [p?.full_name, p?.email, p?.id_number, r.item_name].some((x) => x?.toLowerCase().includes(q))
-  })
+  const shown = rows ?? []
   const total = shown.reduce((s, r) => s + Number(r.charge), 0)
 
   return (
@@ -112,11 +129,11 @@ export default function Charges() {
       ) : (
         <>
           <p className="mb-2 text-sm text-slate-500">
-            {shown.length} item{shown.length > 1 ? 's' : ''}
+            {count.toLocaleString()} item{count > 1 ? 's' : ''}
             {tab === 'sent' && (
               <>
                 {' '}
-                · total <b>{peso(total)}</b>
+                · {count > PAGE_SIZE ? 'this page' : 'total'} <b>{peso(total)}</b>
               </>
             )}
           </p>
@@ -182,6 +199,7 @@ export default function Charges() {
               )
             })}
           </div>
+          <Pager page={page} total={count} onPage={setPage} />
         </>
       )}
     </div>
