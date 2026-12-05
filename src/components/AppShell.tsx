@@ -85,6 +85,12 @@ export default function AppShell() {
         </nav>
 
         <main className="min-w-0 flex-1 overflow-y-auto px-4 py-6 pb-24 md:px-16 md:pb-8">
+          {profile?.requested_role && profile.role === 'student' && (
+            <p className="mx-auto mb-6 max-w-6xl rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-slate-700 dark:text-amber-200">
+              Your {profile.requested_role === 'faculty' ? 'Teacher' : 'NAS'} request is waiting for a lab admin to approve it. Until
+              then you see the student pages.
+            </p>
+          )}
           <Outlet />
         </main>
       </div>
