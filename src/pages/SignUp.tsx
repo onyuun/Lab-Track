@@ -220,8 +220,8 @@ export default function SignUp() {
         <form onSubmit={verify} className="space-y-4">
           <h1 className="font-display text-3xl font-bold text-slate-800 dark:text-white">Check your email</h1>
           <p className="text-slate-500">
-            We sent an email to <strong className="text-slate-700 dark:text-white">{cleanEmail}</strong>. Type the code from it below, or
-            just click the link inside.
+            We sent a verification code to <strong className="text-slate-700 dark:text-white">{cleanEmail}</strong>. Type it
+            below.
           </p>
           <input
             className={`${fieldClass} text-center font-display text-2xl tracking-[0.5em]`}
