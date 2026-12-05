@@ -32,7 +32,7 @@ export default function Profile() {
   const [depts, setDepts] = useState<Department[]>([])
   const [busy, setBusy] = useState(false)
   const [photoBusy, setPhotoBusy] = useState(false)
-  const [msg, setMsg] = useState('')
+  const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -54,6 +54,12 @@ export default function Profile() {
   }, [])
 
   if (!profile || !session) return null
+  // Compare with what's saved, so the button only asks to save when something changed.
+  const dirty =
+    first.trim() !== (profile.first_name ?? '') ||
+    last.trim() !== (profile.last_name ?? '') ||
+    (program?.id ?? null) !== (profile.program_id ?? null) ||
+    (!locked && idNum.trim() !== (profile.id_number ?? ''))
   const uid = session.user.id
   const lab = depts.find((d) => d.id === profile.department_id)
 
@@ -61,14 +67,13 @@ export default function Profile() {
     e.preventDefault()
     setBusy(true)
     setError('')
-    setMsg('')
     const changes: Record<string, unknown> = { first_name: first.trim(), last_name: last.trim(), program_id: program?.id ?? null }
     if (!locked && idNum.trim() !== (profile?.id_number ?? '')) changes.id_number = idNum.trim()
     const { error } = await supabase.from('profiles').update(changes).eq('id', uid)
     setBusy(false)
     if (error) return setError(error.message)
-    setMsg('Saved.')
-    refreshProfile()
+    await refreshProfile()
+    setSaved(true)
   }
 
   async function upload(f: File) {
@@ -188,9 +193,12 @@ export default function Profile() {
         <p className="text-xs text-slate-400">Your role and lab are set by the lab admin.</p>
         {error && <p className="text-sm text-flag">{error}</p>}
         <div className="flex items-center justify-end gap-3">
-          {msg && <span className="text-sm font-semibold text-brand">{msg}</span>}
-          <button type="submit" disabled={busy || !first.trim() || !last.trim()} className={primaryButton}>
-            {busy ? 'Saving…' : 'Save changes'}
+          <button
+            type="submit"
+            disabled={busy || !dirty || !first.trim() || !last.trim()}
+            className={!dirty && saved && !busy ? 'rounded-full bg-emerald-500 px-10 py-3 font-semibold text-white' : primaryButton}
+          >
+            {busy ? 'Saving…' : !dirty && saved ? '✓ Saved' : 'Save changes'}
           </button>
         </div>
       </form>

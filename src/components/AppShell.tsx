@@ -54,13 +54,13 @@ export default function AppShell() {
           <FlaskLogo />
           <Wordmark />
         </div>
-        <div className="flex items-center gap-3 md:gap-5">
-          <span className={`rounded-full px-3 py-0.5 text-xs font-bold text-white ${ROLE_COLOR[role]}`}>{ROLE_LABEL[role]}</span>
-          <button onClick={() => setDark(!dark)} className="text-slate-400 hover:text-slate-600 dark:hover:text-white" aria-label="Toggle dark mode">
+        <div className="flex items-center gap-1.5 md:gap-3">
+          <span className={`mr-1 rounded-full px-3 py-0.5 text-xs font-bold text-white ${ROLE_COLOR[role]}`}>{ROLE_LABEL[role]}</span>
+          <button onClick={() => setDark(!dark)} className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-white" aria-label="Toggle dark mode">
             {dark ? <SunIcon /> : <MoonIcon />}
           </button>
           <NotificationBell userId={session?.user.id ?? ''} />
-          <div className="relative">
+          <div className="relative ml-1 flex">
             <button onClick={() => setMenuOpen(!menuOpen)} className="flex rounded-full" aria-label="Account menu">
               <Avatar url={profile?.avatar_url} name={profile?.full_name || email} />
             </button>

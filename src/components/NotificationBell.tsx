@@ -101,18 +101,18 @@ export default function NotificationBell({ userId }: { userId: string }) {
   }
 
   return (
-    <div className="relative" ref={box}>
+    <div className="relative flex" ref={box}>
       <button
         onClick={() => {
           setOpen(!open)
           if (!open) load()
         }}
-        className="relative text-slate-400 hover:text-slate-600 dark:hover:text-white"
+        className="relative flex h-9 w-9 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-white"
         aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
       >
         <BellIcon />
         {unread > 0 && (
-          <span className="absolute -top-1.5 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-flag px-1 text-[11px] font-bold text-white">
+          <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-flag px-1 text-[11px] font-bold text-white">
             {unread > 99 ? '99+' : unread}
           </span>
         )}
