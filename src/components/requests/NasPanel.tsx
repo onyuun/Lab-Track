@@ -28,6 +28,40 @@ export default function NasPanel({
   const [busy, setBusy] = useState(false)
   const [idChecked, setIdChecked] = useState(false)
   const [flagging, setFlagging] = useState(false)
+  const [due, setDue] = useState(() => {
+    const d = new Date(Date.now() + 3 * 3600e3)
+    return `${String(d.getHours()).padStart(2, '0')}:${String(Math.floor(d.getMinutes() / 15) * 15).padStart(2, '0')}`
+  })
+  const [equipment, setEquipment] = useState<Set<string>>(new Set())
+  const [tags, setTags] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    const ids = items.map((i) => i.item_id).filter((x): x is string => !!x)
+    if (req.status !== 'approved' || !ids.length) return
+    supabase
+      .from('inventory_items')
+      .select('id')
+      .in('id', ids)
+      .eq('kind', 'equipment')
+      .then(({ data }) => setEquipment(new Set(((data as { id: string }[]) ?? []).map((x) => x.id))))
+  }, [items, req.status])
+
+  async function release() {
+    setBusy(true)
+    setError('')
+    const [h, m] = due.split(':').map(Number)
+    const d = new Date()
+    d.setHours(h, m, 0, 0)
+    if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1) // a time earlier than now means tomorrow
+    const { error } = await supabase.rpc('nas_release', {
+      p_request: req.id,
+      p_due_at: d.toISOString(),
+      p_tags: Object.entries(tags).map(([id, t]) => ({ id, tags: t.trim() })).filter((x) => x.tags),
+    })
+    setBusy(false)
+    if (error) setError(error.message)
+    else onDone()
+  }
   const open = reports.filter((r) => !r.resolution)
 
   async function act(action: string, findings: unknown[] = []) {
@@ -85,8 +119,28 @@ export default function NasPanel({
             .
           </span>
         </label>
+        {items.some((i) => i.item_id && equipment.has(i.item_id)) && (
+          <div className="mt-4 space-y-2">
+            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">Asset tags handed out</p>
+            {items
+              .filter((i) => i.item_id && equipment.has(i.item_id))
+              .map((i) => (
+                <label key={i.id} className="flex items-center gap-3 text-sm">
+                  <span className="w-40 shrink-0 truncate">
+                    {i.item_name} × {i.quantity}
+                  </span>
+                  <input className={inputClass} placeholder="e.g. DT-03, DT-04" value={tags[i.id] ?? ''} onChange={(e) => setTags({ ...tags, [i.id]: e.target.value })} />
+                </label>
+              ))}
+          </div>
+        )}
+        <label className="mt-4 flex items-center gap-3 text-sm">
+          <span className="font-semibold text-slate-600 dark:text-slate-300">Return by</span>
+          <input type="time" className="rounded-full bg-slate-100 px-4 py-2 dark:bg-slate-700" value={due} onChange={(e) => setDue(e.target.value)} required />
+          <span className="text-slate-400">The group gets a reminder if it's late.</span>
+        </label>
         <div className="mt-4">
-          <button disabled={busy || !idChecked} onClick={() => act('release')} className={primaryButton}>
+          <button disabled={busy || !idChecked || !due} onClick={release} className={primaryButton}>
             Hand out items
           </button>
         </div>

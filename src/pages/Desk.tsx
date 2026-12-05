@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import StatusPill from '../components/requests/StatusPill'
-import { formatWhen, personName, type MaterialRequest, type Person, type RequestStatus } from '../lib/types'
+import ScanDialog from '../components/requests/ScanDialog'
+import { useAuth } from '../auth/AuthProvider'
+import { formatWhen, isOverdue, personName, timeOf, type MaterialRequest, type Person, type RequestStatus } from '../lib/types'
 
 type Row = MaterialRequest & {
   experiments: { title: string } | null
@@ -25,6 +27,10 @@ export default function Desk() {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [people, setPeople] = useState<Map<string, Person>>(new Map())
   const [tab, setTab] = useState('new')
+  const { profile } = useAuth()
+  const isNas = profile?.role === 'nas'
+  const [scanning, setScanning] = useState(false)
+  const closeScan = useCallback(() => setScanning(false), [])
 
   const load = useCallback(async () => {
     const { data } = await supabase
@@ -54,8 +60,18 @@ export default function Desk() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <h1 className="mb-1 font-display text-2xl font-bold text-slate-800 dark:text-white">Lab desk</h1>
-      <p className="mb-5 text-slate-500">Requests from every class. This page refreshes by itself.</p>
+      <div className="mb-5 flex items-start justify-between gap-3">
+        <div>
+          <h1 className="mb-1 font-display text-2xl font-bold text-slate-800 dark:text-white">Lab desk</h1>
+          <p className="text-slate-500">Requests from every class. This page refreshes by itself.</p>
+        </div>
+        {isNas && (
+          <button onClick={() => setScanning(true)} className="shrink-0 rounded-full bg-brand px-5 py-2 font-semibold text-white hover:bg-brand-dark">
+            Scan QR
+          </button>
+        )}
+      </div>
+      {scanning && <ScanDialog onClose={closeScan} />}
 
       <div className="-mx-4 mb-4 overflow-x-auto px-4">
         <div className="inline-flex gap-1 rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
@@ -104,6 +120,9 @@ export default function Desk() {
                   </span>
                   <span>{r.request_items[0]?.count ?? 0} items</span>
                   <span>Sent {formatWhen(r.created_at)}</span>
+                  {r.status === 'released' && r.due_at && (
+                    <span className={isOverdue(r) ? 'font-semibold text-flag' : ''}>{isOverdue(r) ? 'Overdue since' : 'Due back'} {timeOf(r.due_at)}</span>
+                  )}
                   {r.status === 'released' && r.id_held && <span className="font-semibold text-violet-700 dark:text-violet-300">Holding ID {r.id_held}</span>}
                   {reports > 0 && <span className="font-semibold text-flag">{reports} problem{reports > 1 ? 's' : ''} reported</span>}
                   {r.note && <span className="text-amber-700 dark:text-amber-300">Has a note</span>}

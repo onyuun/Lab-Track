@@ -22,6 +22,7 @@ export type ClassRow = {
   faculty_id: string
   archived: boolean
   archived_at?: string | null
+  manual_url?: string | null
   grade_scale?: number
   manual_path: string | null
   department_id: number | null
@@ -51,6 +52,7 @@ export type Experiment = {
   notes: string
   lab_date: string | null
   manual_path: string | null
+  manual_url?: string | null
   groups_choose_materials: boolean
   created_at: string
 }
@@ -138,6 +140,7 @@ export type MaterialRequest = {
   released_at: string | null
   returned_at: string | null
   checked_at: string | null
+  due_at?: string | null
   created_at: string
   updated_at: string
 }
@@ -165,7 +168,7 @@ export const peso = (n: number) => `₱${Number(n).toLocaleString(undefined, { m
 
 export const isStaff = (role?: Role) => role === 'nas' || role === 'admin'
 
-export type RequestItem = { id: string; request_id: string; item_id: string | null; item_name: string; quantity: number; is_extra: boolean; position: number }
+export type RequestItem = { id: string; request_id: string; item_id: string | null; item_name: string; quantity: number; is_extra: boolean; position: number; asset_tags?: string }
 
 export type IssueReport = {
   id: string
@@ -182,3 +185,6 @@ export type IssueReport = {
 
 export const formatWhen = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+
+export const isOverdue = (r: { status: string; due_at?: string | null }) => r.status === 'released' && !!r.due_at && new Date(r.due_at).getTime() < Date.now()
+export const timeOf = (t: string) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })

@@ -10,6 +10,7 @@ import AttendanceTab from '../components/class/AttendanceTab'
 import GradesTab from '../components/class/GradesTab'
 import MyRecord from '../components/class/MyRecord'
 import EndClassCard from '../components/class/EndClassCard'
+import Announcements from '../components/class/Announcements'
 
 type Tab = 'overview' | 'attendance' | 'grades' | 'record'
 
@@ -161,6 +162,7 @@ export default function ClassPage() {
 
       {tab === 'overview' && (
         <>
+          <Announcements classId={cls.id} canPost={isOwner && !cls.archived} />
           {isOwner && !cls.archived && (
             <section className="flex flex-col gap-4 rounded-2xl bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between dark:bg-card-dark">
               <div>
