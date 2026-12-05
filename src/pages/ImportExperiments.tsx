@@ -202,8 +202,8 @@ export default function ImportExperiments() {
               <span className="min-w-0 truncate">
                 📄 <b>{fileName}</b> <span className="text-slate-500">· read on this device, not saved</span>
               </span>
-              <button onClick={clearAll} className="btn-soft shrink-0">
-                Clear all
+              <button onClick={clearAll} className="btn-soft shrink-0" aria-label="Remove this PDF and the drafts">
+                ✕ Remove
               </button>
             </div>
           )}
