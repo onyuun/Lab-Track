@@ -24,7 +24,7 @@ export default function Classes() {
     // Security rules only return the classes this person teaches or has joined.
     const { data, error } = await supabase
       .from('classes')
-      .select('*, profiles(full_name, email)')
+      .select('*, profiles!classes_faculty_id_fkey(full_name, email)')
       .eq('archived', false)
       .order('created_at', { ascending: false })
     if (error) setError(error.message)
