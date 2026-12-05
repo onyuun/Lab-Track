@@ -54,7 +54,7 @@ export default function ProgramPicker({ value, onChange }: { value: Program | nu
           <p className="truncate text-slate-800 dark:text-white">{value.name}</p>
           <p className="truncate text-xs text-slate-400">{value.college}</p>
         </div>
-        <button type="button" onClick={() => setOpen(true)} className="shrink-0 text-sm font-semibold text-link">
+        <button type="button" onClick={() => setOpen(true)} className="btn-soft shrink-0">
           Change
         </button>
       </div>

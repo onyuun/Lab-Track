@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
-import { openPdf } from '../lib/manuals'
+import { openPdf, prepareManual } from '../lib/manuals'
 import MyGroupRequests from '../components/requests/MyGroupRequests'
 import { formatLabDate, type Experiment, type Material } from '../lib/types'
 
@@ -22,6 +22,7 @@ export default function ExperimentPage() {
       supabase.from('classes').select('faculty_id').eq('id', classId).maybeSingle(),
     ]).then(([{ data: e }, { data: m }, { data: c }]) => {
       setExp(e as Experiment | null)
+      prepareManual((e as Experiment | null)?.manual_path)
       setMaterials((m as Material[]) ?? [])
       setIsOwner(c?.faculty_id === session?.user.id)
     })

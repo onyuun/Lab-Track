@@ -118,7 +118,7 @@ export default function Classes() {
       {overseer && teacherId && (
         <p className="mb-4 text-sm text-slate-500">
           Showing classes of <b>{teacherName || 'one teacher'}</b>.{' '}
-          <button className="font-semibold text-link" onClick={() => setParams({})}>
+          <button className="btn-soft ml-1 !py-1" onClick={() => setParams({})}>
             Show all teachers
           </button>
         </p>

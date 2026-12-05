@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { useLive } from '../lib/live'
 import { useAuth } from '../auth/AuthProvider'
 import Modal, { inputClass, primaryButton } from '../components/Modal'
 import StatusPill from '../components/requests/StatusPill'
@@ -96,6 +97,7 @@ export default function RequestDetail() {
   useEffect(() => {
     load()
   }, [load])
+  useLive(load, 10000)
 
   async function cancel() {
     if (!confirm('Cancel this request?')) return
@@ -151,9 +153,15 @@ export default function RequestDetail() {
           <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-700 dark:text-slate-200">{STATUS_HINT[req.status]}</p>
         )}
         {req.staff_note && (
-          <p className="mt-3 text-sm">
-            <span className="font-semibold">NAS note:</span> {req.staff_note}
-          </p>
+          <div className="mt-4 flex gap-3 rounded-xl border-l-4 border-amber-400 bg-amber-50 p-4 dark:bg-amber-900/20">
+            <span className="text-xl" aria-hidden>
+              💬
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-bold tracking-wide text-amber-700 uppercase dark:text-amber-300">Message from the NAS</p>
+              <p className="mt-0.5 break-words text-slate-800 dark:text-slate-100">{req.staff_note}</p>
+            </div>
+          </div>
         )}
         {req.status === 'released' && (
           <p className="mt-3 text-sm text-violet-700 dark:text-violet-300">
@@ -258,7 +266,7 @@ export default function RequestDetail() {
       {error && <p className="text-sm text-flag">{error}</p>}
       {myRole.leader && req.status === 'submitted' && (
         <div className="flex justify-end">
-          <button onClick={cancel} className="text-sm font-semibold text-slate-500 hover:text-flag">
+          <button onClick={cancel} className="rounded-full border border-slate-300 px-4 py-1.5 text-sm font-semibold text-slate-600 hover:border-flag hover:text-flag dark:border-slate-600 dark:text-slate-300">
             Cancel request
           </button>
         </div>

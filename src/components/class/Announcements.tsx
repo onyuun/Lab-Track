@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { useLive } from '../../lib/live'
 import { formatWhen } from '../../lib/types'
 
 type Post = { id: string; body: string; created_at: string }
@@ -28,6 +29,7 @@ export default function Announcements({ classId, canPost }: { classId: string; c
   useEffect(() => {
     load()
   }, [load])
+  useLive(load, 30000)
 
   async function post() {
     setBusy(true)
@@ -91,7 +93,7 @@ export default function Announcements({ classId, canPost }: { classId: string; c
         </ul>
       )}
       {more && (
-        <button onClick={() => setLimit(limit + 10)} className="mt-2 text-sm font-semibold text-link">
+        <button onClick={() => setLimit(limit + 10)} className="btn-soft mt-2">
           Show older
         </button>
       )}

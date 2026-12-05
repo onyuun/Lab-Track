@@ -4,19 +4,21 @@ import { useDebounced } from '../lib/useDebounced'
 import type { InventoryItem } from '../lib/inventory'
 
 // Search the lab's inventory (on the server, so it works with thousands of items) and pick one.
-// Anything not listed can be typed as "Other".
+// Teachers can type anything not listed as "Other"; students requesting items can only pick listed ones.
 export default function ItemPicker({
   departmentId,
   value,
   onChange,
   label,
   placeholder = 'Search items, e.g. 7408',
+  allowOther = true,
 }: {
   departmentId: number | null
   value: { item_id: string | null; item_name: string }
   onChange: (v: { item_id: string | null; item_name: string }) => void
   label: string
   placeholder?: string
+  allowOther?: boolean
 }) {
   const [query, setQuery] = useState(value.item_name)
   const [open, setOpen] = useState(false)
@@ -48,7 +50,7 @@ export default function ItemPicker({
   const exact = matches.some((i) => i.name.toLowerCase() === q)
   const options: { item: InventoryItem | null; text: string }[] = [
     ...matches.map((i) => ({ item: i, text: i.name })),
-    ...(q && !exact ? [{ item: null, text: query.trim() }] : []),
+    ...(q && !exact && allowOther ? [{ item: null, text: query.trim() }] : []),
   ]
 
   function pick(o: (typeof options)[number]) {
@@ -83,6 +85,11 @@ export default function ItemPicker({
         }}
       />
       {value.item_id && <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs font-semibold text-brand">✓</span>}
+      {open && !allowOther && term && options.length === 0 && (
+        <p className="absolute z-30 mt-1 w-full rounded-xl bg-white px-4 py-3 text-sm text-slate-500 shadow-lg ring-1 ring-black/5 dark:bg-slate-700 dark:text-slate-300">
+          The lab doesn't have “{query.trim()}”. Check the spelling or ask the NAS.
+        </p>
+      )}
       {open && options.length > 0 && (
         <ul className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-xl bg-white py-1 shadow-lg ring-1 ring-black/5 dark:bg-slate-700" role="listbox">
           {options.map((o, i) => (

@@ -54,6 +54,9 @@ export default function RequestForm() {
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (chosen.length === 0) return setError('Add at least one item.')
+    const unlisted = chosen.find((r) => r.is_extra && !r.item_id)
+    if (unlisted) return setError(`“${unlisted.item_name.trim()}” isn't in the lab's list. Pick items from the list that appears as you type.`)
+    if (chosen.some((r) => r.quantity > 100)) return setError('Ask for 100 or fewer of each item.')
     setBusy(true)
     setError('')
     const { data, error } = await supabase.rpc('submit_request', {
@@ -117,6 +120,7 @@ export default function RequestForm() {
                   value={{ item_id: r.item_id, item_name: r.item_name }}
                   onChange={(v) => setRow(i, v)}
                   label={`Item ${i + 1}`}
+                  allowOther={false}
                 />
               ) : (
                 <span className="min-w-0 flex-1 break-words px-1 py-2 leading-snug">{r.item_name}</span>
@@ -124,6 +128,7 @@ export default function RequestForm() {
               <input
                 type="number"
                 min={1}
+                max={100}
                 className={`${inputClass.replace('w-full', '')} w-20 shrink-0 px-3 text-center`}
                 value={r.quantity}
                 onChange={(e) => setRow(i, { quantity: Number(e.target.value) })}
@@ -147,7 +152,7 @@ export default function RequestForm() {
         <button
           type="button"
           onClick={() => setRows([...rows, { item_id: null, item_name: '', quantity: 1, is_extra: true, include: true }])}
-          className="mt-3 text-sm font-semibold text-link"
+          className="btn-soft mt-3"
         >
           + Add item
         </button>

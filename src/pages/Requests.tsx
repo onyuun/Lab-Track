@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { useLive } from '../lib/live'
 import { useAuth } from '../auth/AuthProvider'
 import StatusPill from '../components/requests/StatusPill'
 import { formatWhen, type MaterialRequest } from '../lib/types'
@@ -20,14 +21,18 @@ export default function Requests() {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [tab, setTab] = useState<'open' | 'done'>('open')
 
-  useEffect(() => {
-    supabase
+  const load = useCallback(async () => {
+    const { data } = await supabase
       .from('material_requests')
       .select('*, experiments(title), groups(name), classes(subject_code, section), request_items(count)')
       .order('created_at', { ascending: false })
       .limit(200)
-      .then(({ data }) => setRows((data as Row[]) ?? []))
+    setRows((data as Row[]) ?? [])
   }, [])
+  useEffect(() => {
+    load()
+  }, [load])
+  useLive(load)
 
   const shown = (rows ?? []).filter((r) => (tab === 'open') === OPEN.includes(r.status))
   const student = profile?.role === 'student'

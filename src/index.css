@@ -90,6 +90,13 @@ body {
   }
 }
 
+/* Small secondary actions ("Mark all as read", "Show older") look like buttons, not text. */
+@layer components {
+  .btn-soft {
+    @apply inline-flex items-center justify-center gap-1 rounded-full bg-brand-soft px-3.5 py-1.5 text-sm font-semibold text-brand-dark transition hover:bg-brand-pastel/60 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-700 dark:text-brand-pastel dark:hover:bg-slate-600;
+  }
+}
+
 /* People who ask their device for less motion get none. */
 @media (prefers-reduced-motion: reduce) {
   *,

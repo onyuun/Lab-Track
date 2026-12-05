@@ -152,7 +152,7 @@ export default function Dashboard() {
           <div className="mb-4 flex items-baseline justify-between gap-3">
             <h2 className="font-display font-semibold text-slate-800 dark:text-white">Teachers and their classes</h2>
             {d.counts.faculty > TEACHERS_SHOWN && (
-              <Link to="/admin/people?role=faculty" className="text-sm font-semibold text-link">
+              <Link to="/admin/people?role=faculty" className="btn-soft">
                 See all {fmt(d.counts.faculty)}
               </Link>
             )}

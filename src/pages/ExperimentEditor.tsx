@@ -219,7 +219,7 @@ export default function ExperimentEditor() {
             </div>
           ))}
         </div>
-        <button type="button" onClick={() => setMaterials([...materials, { item_name: '', quantity: 1 }])} className="mt-3 text-sm font-semibold text-link">
+        <button type="button" onClick={() => setMaterials([...materials, { item_name: '', quantity: 1 }])} className="btn-soft mt-3">
           + Add material
         </button>
       </section>
