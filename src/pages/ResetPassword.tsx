@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthProvider'
 import AuthLayout, { bigButton } from '../components/auth/AuthLayout'
 import PasswordInput from '../components/auth/PasswordInput'
 
-// The reset email signs the person in through its link, then lands here.
+// Change password for a signed-in person (also where old reset links land).
 export default function ResetPassword() {
   const { session, loading } = useAuth()
   const navigate = useNavigate()
@@ -27,7 +27,7 @@ export default function ResetPassword() {
     <AuthLayout>
       <h1 className="font-display text-3xl font-bold text-slate-800 dark:text-white">Set a new password</h1>
       {!loading && !session ? (
-        <p className="mt-4 text-slate-500">This link has expired. Go back to sign in and ask for a new one.</p>
+        <p className="mt-4 text-slate-500">Please sign in first. Forgot your password? Use "Forgot password?" on the sign-in page to get a code.</p>
       ) : (
         <form onSubmit={submit} className="mt-8 space-y-4">
           <PasswordInput value={password} onChange={setPassword} placeholder="New password" autoComplete="new-password" />
