@@ -3,7 +3,8 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { ROLE_COLOR, ROLE_LABEL } from '../lib/types'
-import { BellIcon, BoxIcon, ChargesIcon, ClassesIcon, DashboardIcon, DeskIcon, PeopleIcon, FlaskLogo, MoonIcon, RequestsIcon, SunIcon } from './Icons'
+import NotificationBell from './NotificationBell'
+import { BoxIcon, ChargesIcon, ClassesIcon, DashboardIcon, DeskIcon, PeopleIcon, FlaskLogo, MoonIcon, RequestsIcon, SunIcon } from './Icons'
 
 const studentNav = [
   { to: '/classes', label: 'Classes', icon: ClassesIcon },
@@ -53,9 +54,7 @@ export default function AppShell() {
           <button onClick={() => setDark(!dark)} className="text-slate-400 hover:text-slate-600 dark:hover:text-white" aria-label="Toggle dark mode">
             {dark ? <SunIcon /> : <MoonIcon />}
           </button>
-          <button className="text-slate-400 hover:text-slate-600 dark:hover:text-white" aria-label="Notifications">
-            <BellIcon />
-          </button>
+          <NotificationBell userId={session?.user.id ?? ''} />
           <div className="relative">
             <button
               onClick={() => setMenuOpen(!menuOpen)}

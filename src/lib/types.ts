@@ -21,6 +21,8 @@ export type ClassRow = {
   join_code: string
   faculty_id: string
   archived: boolean
+  archived_at?: string | null
+  grade_scale?: number
   manual_path: string | null
   department_id: number | null
   created_at: string
