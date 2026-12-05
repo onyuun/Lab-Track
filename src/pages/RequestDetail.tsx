@@ -134,6 +134,7 @@ export default function RequestDetail() {
           <div className="min-w-0">
             <h1 className="font-display text-xl font-bold text-slate-800 md:text-2xl dark:text-white">{req.experiments?.title}</h1>
             <p className="text-sm text-slate-500">
+              {req.code && <span className="font-mono font-semibold tracking-wider">#{req.code} · </span>}
               {req.groups?.name} · {req.classes?.subject_code} {req.classes?.section} · sent by {personName(people.get(req.requested_by))},{' '}
               {formatWhen(req.created_at)}
             </p>
