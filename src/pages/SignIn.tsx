@@ -20,7 +20,7 @@ export default function SignIn() {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
 
-  if (session) return <Navigate to="/" replace />
+  if (session) return <Navigate to="/classes" replace />
 
   async function submit(e: FormEvent) {
     e.preventDefault()
