@@ -1,0 +1,100 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../auth/AuthProvider'
+import { openPdf } from '../lib/manuals'
+import { formatLabDate, type Experiment, type Material } from '../lib/types'
+
+const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
+
+export default function ExperimentPage() {
+  const { id: classId = '', expId = '' } = useParams()
+  const { session } = useAuth()
+  const [exp, setExp] = useState<Experiment | null | undefined>(undefined)
+  const [materials, setMaterials] = useState<Material[]>([])
+  const [isOwner, setIsOwner] = useState(false)
+
+  useEffect(() => {
+    Promise.all([
+      supabase.from('experiments').select('*').eq('id', expId).maybeSingle(),
+      supabase.from('experiment_materials').select('*').eq('experiment_id', expId).order('position'),
+      supabase.from('classes').select('faculty_id').eq('id', classId).maybeSingle(),
+    ]).then(([{ data: e }, { data: m }, { data: c }]) => {
+      setExp(e as Experiment | null)
+      setMaterials((m as Material[]) ?? [])
+      setIsOwner(c?.faculty_id === session?.user.id)
+    })
+  }, [expId, classId, session])
+
+  if (exp === undefined) return <div className="mx-auto h-40 max-w-3xl animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
+  if (exp === null)
+    return (
+      <div className="mx-auto max-w-3xl">
+        <p className="text-slate-500">This experiment doesn't exist or was removed.</p>
+        <Link to={`/classes/${classId}`} className="mt-4 inline-block font-semibold text-link">
+          Back to class
+        </Link>
+      </div>
+    )
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5">
+      <Link to={`/classes/${classId}`} className="text-sm font-semibold text-link">
+        ← Back to class
+      </Link>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="font-display text-2xl font-bold text-slate-800 md:text-3xl dark:text-white">{exp.title}</h1>
+          <p className="text-slate-500">{formatLabDate(exp.lab_date)}</p>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          {exp.manual_path && (
+            <button onClick={() => openPdf(exp.manual_path!)} className="rounded-full border-2 border-brand px-5 py-2 text-sm font-semibold text-brand hover:bg-green-50 dark:hover:bg-slate-700">
+              Open PDF
+            </button>
+          )}
+          {isOwner && (
+            <Link to={`/classes/${classId}/experiments/${expId}/edit`} className="rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
+              Edit
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {exp.description && (
+        <section className={card}>
+          <h2 className="mb-2 font-display font-semibold text-slate-800 dark:text-white">About this experiment</h2>
+          <p className="whitespace-pre-line text-slate-600 dark:text-slate-300">{exp.description}</p>
+        </section>
+      )}
+
+      <section className={card}>
+        <h2 className="mb-3 font-display font-semibold text-slate-800 dark:text-white">Materials per group</h2>
+        {materials.length === 0 ? (
+          <p className="text-sm text-slate-400">No materials listed.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+            {materials.map((m) => (
+              <li key={m.id} className="flex justify-between py-2">
+                <span>{m.item_name}</span>
+                <span className="font-semibold text-slate-500">× {m.quantity}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!isOwner && (
+          <div className="mt-5 rounded-xl bg-sky-50 p-4 text-sm text-slate-600 dark:bg-slate-700 dark:text-slate-200">
+            At the start of the lab, your group leader will request these items here. Requesting materials comes in the next update.
+          </div>
+        )}
+      </section>
+
+      {exp.notes && (
+        <section className={card}>
+          <h2 className="mb-2 font-display font-semibold text-slate-800 dark:text-white">Notes</h2>
+          <p className="whitespace-pre-line text-slate-600 dark:text-slate-300">{exp.notes}</p>
+        </section>
+      )}
+    </div>
+  )
+}
