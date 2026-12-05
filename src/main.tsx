@@ -5,6 +5,9 @@ import './index.css'
 import App from './App.tsx'
 import { AuthProvider } from './auth/AuthProvider.tsx'
 
+// Use the saved light/dark choice on every page, including the home and sign-in pages.
+document.documentElement.classList.toggle('dark', localStorage.getItem('theme') === 'dark')
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
