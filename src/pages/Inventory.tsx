@@ -5,7 +5,7 @@ import Pager, { PAGE_SIZE } from '../components/Pager'
 import { searchTerm, useDebounced } from '../lib/useDebounced'
 import { useAuth } from '../auth/AuthProvider'
 import Modal, { inputClass, primaryButton } from '../components/Modal'
-import { LAB_NAME, loadDepartments, loadLabSummary, withStock, type Department, type InventoryItem, type LabSummary, type StockRow } from '../lib/inventory'
+import { isLow, LAB_NAME, loadDepartments, loadLabSummary, loadLowStock, withStock, type Department, type InventoryItem, type LabSummary, type StockRow } from '../lib/inventory'
 
 const LAB_STYLE: Record<string, string> = {
   CPE: 'from-sky-400 to-link',
@@ -19,10 +19,16 @@ export default function Inventory() {
   const admin = profile?.role === 'admin'
   const [depts, setDepts] = useState<Department[]>([])
   const [summary, setSummary] = useState<Map<number, LabSummary> | null>(null)
+  const [low, setLow] = useState<Map<number, number>>(new Map())
 
   useEffect(() => {
     loadDepartments().then(setDepts)
     loadLabSummary().then((rows) => setSummary(new Map(rows.map((r) => [r.department_id, r]))))
+    loadLowStock().then((rows) => {
+      const m = new Map<number, number>()
+      rows.forEach((r) => m.set(r.department_id, (m.get(r.department_id) ?? 0) + 1))
+      setLow(m)
+    })
   }, [])
 
   return (
@@ -53,6 +59,11 @@ export default function Inventory() {
                     <p className={`font-display text-xl font-bold ${s.not_set ? 'text-amber-600' : ''}`}>{s.not_set.toLocaleString()}</p>
                     <p className="text-xs text-slate-500">no stock set</p>
                   </div>
+                  {(low.get(d.id) ?? 0) > 0 && (
+                    <p className="col-span-3 rounded-full bg-red-50 py-1 text-sm font-semibold text-flag dark:bg-red-900/20">
+                      {low.get(d.id)} running low
+                    </p>
+                  )}
                 </div>
               )}
             </Link>
@@ -73,7 +84,7 @@ export function LabInventory() {
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(0)
   const [query, setQuery] = useState('')
-  const [kind, setKind] = useState<'all' | 'equipment' | 'component' | 'not_set'>('all')
+  const [kind, setKind] = useState<'all' | 'equipment' | 'component' | 'not_set' | 'low'>('all')
   const [editing, setEditing] = useState<StockRow | 'new' | null>(null)
   const term = useDebounced(searchTerm(query))
 
@@ -85,7 +96,10 @@ export function LabInventory() {
     if (!dept) return
     let q = supabase.from('inventory_items').select('*', { count: 'exact' }).eq('department_id', dept.id)
     if (kind === 'not_set') q = q.eq('total_qty', 0)
-    else if (kind !== 'all') q = q.eq('kind', kind)
+    else if (kind === 'low') {
+      const ids = (await loadLowStock(dept.id)).map((r) => r.item_id)
+      q = q.in('id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000'])
+    }    else if (kind !== 'all') q = q.eq('kind', kind)
     if (term) q = q.or(`name.ilike.*${term}*,asset_tags.ilike.*${term}*`)
     const { data, count } = await q.order('name').range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
     setRows(await withStock((data as InventoryItem[]) ?? []))
@@ -106,6 +120,7 @@ export function LabInventory() {
     ['component', 'Components'],
     ['equipment', 'Equipment'],
     ['not_set', 'No stock set'],
+    ['low', 'Running low'],
   ] as const
 
   return (
@@ -177,7 +192,10 @@ export function LabInventory() {
                   </td>
                   <td className="hidden px-3 py-3 text-right sm:table-cell">{r.out_now || '–'}</td>
                   <td className="hidden px-3 py-3 text-right sm:table-cell">{r.reserved || '–'}</td>
-                  <td className={`px-3 py-3 text-right font-semibold ${r.total_qty > 0 && r.available === 0 ? 'text-flag' : 'text-brand'}`}>{r.total_qty ? r.available : '–'}</td>
+                  <td className={`px-3 py-3 text-right font-semibold ${r.total_qty > 0 && (r.available === 0 || isLow(r)) ? 'text-flag' : 'text-brand'}`}>
+                    {r.total_qty ? r.available : '–'}
+                    {isLow(r) && <span className="ml-2 rounded-full bg-red-50 px-2 py-0.5 text-xs dark:bg-red-900/20">Low</span>}
+                  </td>
                   <td className="hidden px-5 py-3 text-right text-slate-500 md:table-cell">{r.lost || '–'}</td>
                 </tr>
               ))}
@@ -211,6 +229,7 @@ function ItemEditor({ item, departmentId, onClose, onSaved }: { item: StockRow |
     total_qty: String(item?.total_qty ?? ''),
     asset_tags: item?.asset_tags ?? '',
     notes: item?.notes ?? '',
+    low_stock_at: item?.low_stock_at ? String(item.low_stock_at) : '',
   })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -227,6 +246,7 @@ function ItemEditor({ item, departmentId, onClose, onSaved }: { item: StockRow |
       total_qty: Math.max(0, Math.floor(Number(form.total_qty) || 0)),
       asset_tags: form.kind === 'equipment' ? form.asset_tags.trim() : '',
       notes: form.notes.trim(),
+      low_stock_at: Math.max(0, Math.floor(Number(form.low_stock_at) || 0)),
       updated_at: new Date().toISOString(),
     }
     const { error } = item
@@ -272,6 +292,12 @@ function ItemEditor({ item, departmentId, onClose, onSaved }: { item: StockRow |
             <label className={label} htmlFor="iunit">Unit</label>
             <input id="iunit" className={inputClass} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
           </div>
+        </div>
+        <div>
+          <label className={label} htmlFor="ilow">
+            Warn me when only this many are left (optional)
+          </label>
+          <input id="ilow" type="number" min={0} className={inputClass} placeholder="e.g. 5" value={form.low_stock_at} onChange={(e) => setForm({ ...form, low_stock_at: e.target.value })} />
         </div>
         {form.kind === 'equipment' && (
           <div>

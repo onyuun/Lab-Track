@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { LAB_NAME, loadDepartments, loadLowStock, type Department, type LowStock } from '../../lib/inventory'
 import { personName, STATUS_LABEL, type ClassRow, type Person, type RequestStatus, type Role } from '../../lib/types'
 
 type Teacher = Person & { classes: (ClassRow & { class_members: { count: number }[] })[] }
@@ -11,6 +12,8 @@ type Data = {
   outNow: number
   toReview: number
   stockNotSet: number
+  low: LowStock[]
+  depts: Department[]
 }
 
 const TEACHERS_SHOWN = 6
@@ -58,7 +61,9 @@ export default function Dashboard() {
       supabase.from('material_requests').select('id', head).eq('status', 'released'),
       supabase.from('request_findings').select('id', head).is('sent_at', null).is('dismissed_at', null),
       supabase.from('inventory_items').select('id', head).eq('total_qty', 0),
-    ]).then(([c, f, st, n, t, r, o, fi, i]) =>
+      loadLowStock(),
+      loadDepartments(),
+    ]).then(([c, f, st, n, t, r, o, fi, i, low, depts]) =>
       setD({
         counts: { classes: c.count ?? 0, faculty: f.count ?? 0, student: st.count ?? 0, nas: n.count ?? 0 },
         teachers: ((t.data as Teacher[]) ?? []).map((x) => ({ ...x, classes: (x.classes ?? []).filter((k) => !k.archived) })),
@@ -66,6 +71,8 @@ export default function Dashboard() {
         outNow: o.count ?? 0,
         toReview: fi.count ?? 0,
         stockNotSet: i.count ?? 0,
+        low,
+        depts,
       }),
     )
   }, [])
@@ -96,6 +103,29 @@ export default function Dashboard() {
         <Stat label="Requests with items out" value={fmt(d.outNow)} to="/desk" />
         <Stat label="Inventory items without stock" value={d.stockNotSet} to="/inventory" tone={d.stockNotSet ? 'text-amber-600' : undefined} />
       </div>
+
+      {d.low.length > 0 && (
+        <section className={`${card} border-2 border-red-100 dark:border-red-900/40`}>
+          <h2 className="font-display font-semibold text-flag">Running low ({d.low.length})</h2>
+          <p className="mb-3 text-sm text-slate-500">These items are at or below the level you set. Restock them before the next lab.</p>
+          <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+            {d.low.slice(0, 5).map((x) => {
+              const dept = d.depts.find((k) => k.id === x.department_id)
+              return (
+                <li key={x.item_id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <Link to={`/inventory/${dept?.code.toLowerCase() ?? ''}`} className="min-w-0 truncate font-medium hover:text-link">
+                    {x.name} <span className="font-normal text-slate-400">· {dept ? (LAB_NAME[dept.code] ?? dept.name) : ''}</span>
+                  </Link>
+                  <span className="shrink-0 font-semibold text-flag">
+                    {x.available} of {x.total_qty} {x.unit} left
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+          {d.low.length > 5 && <p className="mt-2 text-sm text-slate-500">Open a lab's inventory and filter by "Running low" to see the rest.</p>}
+        </section>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <section className={card}>

@@ -23,6 +23,7 @@ export default function Classes() {
   const [lab, setLab] = useState<number | 0>(0)
   const [depts, setDepts] = useState<Department[]>([])
   const [page, setPage] = useState(0)
+  const [past, setPast] = useState(false)
   const [count, setCount] = useState(0)
   const [classes, setClasses] = useState<ClassRow[] | null>(null)
   const [error, setError] = useState('')
@@ -34,7 +35,7 @@ export default function Classes() {
     let q = supabase
       .from('classes')
       .select('*, profiles!classes_faculty_id_fkey(full_name, email)', overseer ? { count: 'exact' } : undefined)
-      .eq('archived', false)
+      .eq('archived', past)
       .order('created_at', { ascending: false })
     if (overseer) {
       if (teacherId) q = q.eq('faculty_id', teacherId)
@@ -57,7 +58,7 @@ export default function Classes() {
     if (error) setError(error.message)
     setClasses((data as ClassRow[]) ?? [])
     setCount(c ?? 0)
-  }, [overseer, teacherId, lab, term, page])
+  }, [overseer, teacherId, lab, term, page, past])
 
   useEffect(() => {
     load()
@@ -65,7 +66,7 @@ export default function Classes() {
 
   useEffect(() => {
     setPage(0)
-  }, [teacherId, lab, term])
+  }, [teacherId, lab, term, past])
 
   useEffect(() => {
     if (overseer) loadDepartments().then(setDepts)
@@ -77,9 +78,22 @@ export default function Classes() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <h2 className="mb-6 font-display text-lg font-semibold text-slate-500">
-        {overseer ? 'All classes' : isFaculty ? 'Classes you teach' : 'Active Classes'}
-      </h2>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-display text-lg font-semibold text-slate-500">
+          {past ? 'Past classes' : overseer ? 'All classes' : isFaculty ? 'Classes you teach' : 'Active Classes'}
+        </h2>
+        <div className="inline-flex rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
+          {[false, true].map((p) => (
+            <button
+              key={String(p)}
+              onClick={() => setPast(p)}
+              className={`rounded-full px-5 py-1.5 text-sm font-semibold ${past === p ? 'bg-brand text-white' : 'text-slate-500'}`}
+            >
+              {p ? 'Past' : 'Active'}
+            </button>
+          ))}
+        </div>
+      </div>
       {error && <p className="mb-4 text-flag">{error}</p>}
       {overseer && (
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -114,7 +128,7 @@ export default function Classes() {
         {classes === null
           ? [0, 1].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />)
           : classes.map((c) => <ClassCard key={c.id} c={c} showTeacher={overseer} />)}
-        {!overseer && (
+        {!overseer && !past && (
           <button onClick={() => setDialog(isFaculty ? 'create' : 'join')} className={dashedCard}>
             {isFaculty ? '+ Create class' : '+ Join class'}
           </button>
@@ -124,7 +138,8 @@ export default function Classes() {
       {overseer && <Pager page={page} total={count} onPage={setPage} />}
       {overseer && classes?.length === 0 && <p className="mt-6 text-sm text-slate-400">No classes match.</p>}
 
-      {classes?.length === 0 && !overseer && (
+      {classes?.length === 0 && !overseer && past && <p className="text-sm text-slate-400">No ended classes.</p>}
+      {classes?.length === 0 && !overseer && !past && (
         <p className="mt-6 text-sm text-slate-400">
           {isFaculty
             ? 'Create your first class. LabTrack gives you a code to share with your students.'
@@ -133,9 +148,7 @@ export default function Classes() {
       )}
 
       {dialog === 'join' && <JoinDialog onClose={() => setDialog(null)} onJoined={(id) => navigate(`/classes/${id}`)} />}
-      {dialog === 'create' && (
-        <CreateDialog onClose={() => setDialog(null)} onCreated={(id) => navigate(`/classes/${id}`)} />
-      )}
+      {dialog === 'create' && <CreateDialog onClose={() => setDialog(null)} onCreated={(id) => navigate(`/classes/${id}`)} />}
     </div>
   )
 }
@@ -158,9 +171,7 @@ function JoinDialog({ onClose, onJoined }: { onClose: () => void; onJoined: (id:
   return (
     <Modal title="Join Class" onClose={onClose}>
       <form onSubmit={submit}>
-        <p className="font-display text-2xl font-bold text-slate-800 md:text-3xl dark:text-white">
-          Enter the class code given to you by your teacher.
-        </p>
+        <p className="font-display text-2xl font-bold text-slate-800 md:text-3xl dark:text-white">Enter the class code given to you by your teacher.</p>
         <input
           className={`${inputClass} mt-6 text-lg tracking-[0.3em] uppercase`}
           placeholder="CLASS CODE"
@@ -183,7 +194,12 @@ function JoinDialog({ onClose, onJoined }: { onClose: () => void; onJoined: (id:
 
 function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
   const { profile } = useAuth()
-  const [form, setForm] = useState({ subject_code: '', subject_name: '', section: '', schedule: '' })
+  const [form, setForm] = useState({
+    subject_code: '',
+    subject_name: '',
+    section: '',
+    schedule: '',
+  })
   const [depts, setDepts] = useState<Department[]>([])
   const [dept, setDept] = useState<number | null>(profile?.department_id ?? null)
   useEffect(() => {
@@ -222,9 +238,20 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
         <p className="font-display text-2xl font-bold text-slate-800 md:text-3xl dark:text-white">Which class is this?</p>
         <div className="grid gap-4 sm:grid-cols-3">
           <input className={inputClass} placeholder="Subject code, e.g. CPE 2101L" value={form.subject_code} onChange={set('subject_code')} required />
-          <input className={`${inputClass} sm:col-span-2`} placeholder="Subject, e.g. Logic and Circuits (Lab)" value={form.subject_name} onChange={set('subject_name')} required />
+          <input
+            className={`${inputClass} sm:col-span-2`}
+            placeholder="Subject, e.g. Logic and Circuits (Lab)"
+            value={form.subject_name}
+            onChange={set('subject_name')}
+            required
+          />
           <input className={inputClass} placeholder="Section, e.g. G1" value={form.section} onChange={set('section')} required />
-          <input className={`${inputClass} sm:col-span-2`} placeholder="Schedule, e.g. Tue 1:30–4:30 PM (optional)" value={form.schedule} onChange={set('schedule')} />
+          <input
+            className={`${inputClass} sm:col-span-2`}
+            placeholder="Schedule, e.g. Tue 1:30–4:30 PM (optional)"
+            value={form.schedule}
+            onChange={set('schedule')}
+          />
         </div>
         <div>
           <p className="mb-2 text-sm font-semibold text-slate-600 dark:text-slate-300">Which lab? Materials come from this lab's inventory.</p>

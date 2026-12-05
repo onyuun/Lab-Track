@@ -11,6 +11,7 @@ export type InventoryItem = {
   total_qty: number
   asset_tags: string
   notes: string
+  low_stock_at: number
 }
 
 export type StockRow = InventoryItem & { out_now: number; reserved: number; lost: number; available: number }
@@ -55,3 +56,13 @@ export async function loadLabSummary(): Promise<LabSummary[]> {
     out_now: Number(r.out_now),
   }))
 }
+
+export type LowStock = { item_id: string; department_id: number; name: string; unit: string; total_qty: number; available: number; low_stock_at: number }
+
+// Items at or below their alert level (all labs, or one).
+export async function loadLowStock(departmentId?: number): Promise<LowStock[]> {
+  const { data } = await supabase.rpc('low_stock_items', departmentId ? { p_department: departmentId } : {})
+  return ((data as LowStock[]) ?? []).map((r) => ({ ...r, department_id: Number(r.department_id), available: Number(r.available) }))
+}
+
+export const isLow = (r: StockRow) => r.low_stock_at > 0 && r.total_qty > 0 && r.available <= r.low_stock_at

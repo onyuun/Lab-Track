@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import Pager, { PAGE_SIZE } from '../components/Pager'
 import { searchTerm, useDebounced } from '../lib/useDebounced'
+import { downloadExcel } from '../lib/excel'
 import { formatWhen, isStaff, personName, peso, type Finding, type Person } from '../lib/types'
 
 type Row = Finding & {
@@ -31,7 +32,7 @@ export default function Charges() {
   const [count, setCount] = useState(0)
   const term = searchTerm(useDebounced(query))
 
-  const load = useCallback(async () => {
+  const buildQuery = useCallback(async () => {
     let q = supabase
       .from('request_findings')
       .select('*, material_requests(groups(name), classes(subject_code, section), experiments(title))', { count: 'exact' })
@@ -49,6 +50,11 @@ export default function Charges() {
       const ids = ((who as { id: string }[]) ?? []).map((x) => x.id)
       q = q.or(ids.length ? `item_name.ilike.*${term}*,charged_to.in.(${ids.join(',')})` : `item_name.ilike.*${term}*`)
     }
+    return { q } // wrapped: returning the builder itself would run it
+  }, [tab, term])
+
+  const load = useCallback(async () => {
+    const { q } = await buildQuery()
     const { data, count: c } = await q.range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
     const list = (data as Row[]) ?? []
     setRows(list)
@@ -58,7 +64,7 @@ export default function Charges() {
       const { data: p } = await supabase.from('profiles').select('id, full_name, email, id_number').in('id', ids)
       setPeople(new Map(((p as Person[]) ?? []).map((x) => [x.id, x])))
     }
-  }, [tab, term, page])
+  }, [buildQuery, page])
 
   useEffect(() => {
     setPage(0)
@@ -89,6 +95,45 @@ export default function Charges() {
   }
 
   const shown = rows ?? []
+  const [exporting, setExporting] = useState(false)
+
+  async function exportFile() {
+    setExporting(true)
+    const { q } = await buildQuery()
+    const { data } = await q.limit(5000)
+    const list = (data as Row[]) ?? []
+    const ids = [...new Set(list.map((r) => r.charged_to))]
+    const who = new Map<string, Person>()
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data: p } = await supabase.from('profiles').select('id, full_name, email, id_number').in('id', ids.slice(i, i + 200))
+      ;((p as Person[]) ?? []).forEach((x) => who.set(x.id, x))
+    }
+    const day = (t: string | null) => (t ? new Date(t).toLocaleDateString() : '')
+    await downloadExcel(
+      `LabTrack reports - ${tab === 'todo' ? 'to review' : tab === 'sent' ? 'sent to accounting' : 'dismissed'}`,
+      ['Student', 'ID number', 'Email', 'Item', 'Qty', 'Problem', 'Amount (PHP)', 'Class', 'Group', 'Experiment', 'Found on', tab === 'dismissed' ? 'Dismissed on' : 'Sent on', 'Note'],
+      list.map((r) => {
+        const p = who.get(r.charged_to)
+        const m = r.material_requests
+        return [
+          personName(p),
+          p?.id_number ?? '',
+          p?.email ?? '',
+          r.item_name,
+          r.quantity,
+          r.problem === 'missing' ? 'Missing' : 'Damaged',
+          r.sent_at ? Number(r.charge) : null,
+          `${m?.classes?.subject_code ?? ''} ${m?.classes?.section ?? ''}`.trim(),
+          m?.groups?.name ?? '',
+          m?.experiments?.title ?? '',
+          day(r.created_at),
+          day(tab === 'dismissed' ? r.dismissed_at : r.sent_at),
+          [r.note, r.admin_note].filter(Boolean).join(' / '),
+        ]
+      }),
+    )
+    setExporting(false)
+  }
   const total = shown.reduce((s, r) => s + Number(r.charge), 0)
 
   return (
@@ -109,6 +154,15 @@ export default function Charges() {
             </button>
           ))}
         </div>
+        {admin && (
+          <button
+            onClick={exportFile}
+            disabled={exporting || count === 0}
+            className="shrink-0 rounded-full border-2 border-slate-200 px-4 py-1.5 text-sm font-semibold text-slate-600 disabled:opacity-40 sm:order-last dark:border-slate-600 dark:text-slate-300"
+          >
+            {exporting ? 'Preparing…' : 'Export to Excel'}
+          </button>
+        )}
         {staff && (
           <input
             className="w-full rounded-full bg-white px-5 py-2 text-sm shadow-sm outline-none sm:w-72 dark:bg-card-dark"
