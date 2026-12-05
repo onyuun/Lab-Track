@@ -70,6 +70,11 @@ export default function ExperimentPage() {
 
       <section className={card}>
         <h2 className="mb-3 font-display font-semibold text-slate-800 dark:text-white">Materials per group</h2>
+        {exp.groups_choose_materials && (
+          <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+            Parts depend on your group's design. Start with the basics below, then add the ICs your circuit needs.
+          </p>
+        )}
         {materials.length === 0 ? (
           <p className="text-sm text-slate-400">No materials listed.</p>
         ) : (

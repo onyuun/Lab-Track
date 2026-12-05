@@ -18,6 +18,7 @@ export default function ExperimentEditor() {
   const [labDate, setLabDate] = useState('')
   const [description, setDescription] = useState('')
   const [notes, setNotes] = useState('')
+  const [groupsChoose, setGroupsChoose] = useState(false)
   const [materials, setMaterials] = useState<Material[]>([{ item_name: '', quantity: 1 }])
   const [manualPath, setManualPath] = useState<string | null>(null)
   const [newPdf, setNewPdf] = useState<File | null>(null)
@@ -38,6 +39,7 @@ export default function ExperimentEditor() {
         setLabDate(x.lab_date ?? '')
         setDescription(x.description)
         setNotes(x.notes)
+        setGroupsChoose(x.groups_choose_materials)
         setManualPath(x.manual_path)
       }
       if (m && m.length) setMaterials(m as Material[])
@@ -61,6 +63,7 @@ export default function ExperimentEditor() {
         lab_date: labDate || null,
         description: description.trim(),
         notes: notes.trim(),
+        groups_choose_materials: groupsChoose,
         manual_path: pdfPath,
       }
       let experimentId = expId
@@ -136,7 +139,14 @@ export default function ExperimentEditor() {
 
       <section className={card}>
         <h2 className="font-display font-semibold text-slate-800 dark:text-white">Materials per group</h2>
-        <p className="mb-4 text-sm text-slate-500">Each group's request starts with this list. Groups can still ask for extra items.</p>
+        <p className="mb-3 text-sm text-slate-500">Each group's request starts with this list. Groups can still ask for extra items.</p>
+        <label className="mb-4 flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-700/50">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand" checked={groupsChoose} onChange={(e) => setGroupsChoose(e.target.checked)} />
+          <span>
+            <span className="font-semibold text-slate-700 dark:text-slate-100">Groups choose their own parts</span>
+            <span className="block text-slate-500">For design experiments. List only the basics (like the trainer); each group adds the ICs their circuit needs.</span>
+          </span>
+        </label>
         <div className="space-y-2">
           {materials.map((m, i) => (
             <div key={i} className="flex gap-2">
