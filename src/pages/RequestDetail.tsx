@@ -156,8 +156,10 @@ export default function RequestDetail() {
 
       {findings.length > 0 && (
         <section className={card}>
-          <h2 className="mb-1 font-display font-semibold text-slate-800 dark:text-white">Charges</h2>
-          <p className="mb-3 text-sm text-slate-500">Charged to {personName(people.get(req.requested_by))}'s school account.</p>
+          <h2 className="mb-1 font-display font-semibold text-slate-800 dark:text-white">Missing or damaged on return</h2>
+          <p className="mb-3 text-sm text-slate-500">
+            The admin sets the price and sends it to accounting for {personName(people.get(req.requested_by))}'s school account.
+          </p>
           <ul className="divide-y divide-slate-100 dark:divide-slate-700">
             {findings.map((f) => (
               <li key={f.id} className="flex items-start justify-between gap-3 py-2 text-sm">
@@ -168,8 +170,14 @@ export default function RequestDetail() {
                   {f.note && <p className="text-slate-500">{f.note}</p>}
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="font-semibold">{peso(f.charge)}</p>
-                  <p className={`text-xs ${f.settled ? 'text-brand' : 'text-amber-600'}`}>{f.settled ? 'Settled' : 'Unpaid'}</p>
+                  {f.sent_at ? (
+                    <>
+                      <p className="font-semibold">{peso(f.charge)}</p>
+                      <p className="text-xs text-brand">Sent to accounting</p>
+                    </>
+                  ) : (
+                    <p className="text-xs text-amber-600">Waiting for admin</p>
+                  )}
                 </div>
               </li>
             ))}

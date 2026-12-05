@@ -149,6 +149,7 @@ export type Finding = {
   recorded_by: string
   settled: boolean
   report_id: string | null
+  sent_at: string | null
   created_at: string
 }
 

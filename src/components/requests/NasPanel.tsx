@@ -6,7 +6,7 @@ import { personName, type IssueReport, type MaterialRequest, type Person, type R
 const card = 'rounded-2xl border-2 border-orange-300 bg-white p-6 shadow-sm dark:border-orange-500/60 dark:bg-card-dark'
 const ghost = 'rounded-full border-2 px-6 py-2.5 font-semibold'
 
-type FindingRow = { item_name: string; problem: 'missing' | 'damaged'; quantity: number; charge: string; note: string }
+type FindingRow = { item_name: string; problem: 'missing' | 'damaged'; quantity: number; note: string }
 
 // What the NAS can do next with this request.
 export default function NasPanel({
@@ -119,8 +119,8 @@ export default function NasPanel({
     body = (
       <>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          Check every item. If all are complete and working, clear it and give back the ID. If something is missing or damaged, record it.
-          The charge goes to the group leader's school account.
+          Check every item. If all are complete and working, clear it and give back the ID. If something is missing or damaged, record it
+          and the admin will handle the charge.
         </p>
         {open.length > 0 && (
           <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
@@ -154,12 +154,7 @@ export default function NasPanel({
           busy={busy}
           error={error}
           onClose={() => setFlagging(false)}
-          onSubmit={(rows) =>
-            act(
-              'flag',
-              rows.map((r) => ({ ...r, charge: Number(r.charge) || 0 })),
-            )
-          }
+          onSubmit={(rows) => act('flag', rows)}
         />
       )}
     </section>
@@ -182,11 +177,10 @@ function FlagModal({
   onSubmit: (rows: FindingRow[]) => void
 }) {
   const start: FindingRow[] = reports.length
-    ? reports.map((r) => ({ item_name: r.item_name, problem: r.kind === 'missing' ? 'missing' : 'damaged', quantity: 1, charge: '', note: r.details }))
-    : [{ item_name: items[0]?.item_name ?? '', problem: 'damaged', quantity: 1, charge: '', note: '' }]
+    ? reports.map((r) => ({ item_name: r.item_name, problem: r.kind === 'missing' ? 'missing' : 'damaged', quantity: 1, note: r.details }))
+    : [{ item_name: items[0]?.item_name ?? '', problem: 'damaged', quantity: 1, note: '' }]
   const [rows, setRows] = useState<FindingRow[]>(start)
   const setRow = (i: number, patch: Partial<FindingRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
-  const total = rows.reduce((s, r) => s + (Number(r.charge) || 0), 0)
   const valid = rows.length > 0 && rows.every((r) => r.item_name.trim())
 
   return (
@@ -216,28 +210,22 @@ function FlagModal({
                 </button>
               ))}
             </div>
-            <div className="flex gap-2">
-              <label className="w-24 shrink-0 text-xs font-semibold text-slate-500">
-                Qty
-                <input type="number" min={1} className={`${inputClass} mt-1 text-center`} value={r.quantity} onChange={(e) => setRow(i, { quantity: Number(e.target.value) })} />
-              </label>
-              <label className="min-w-0 flex-1 text-xs font-semibold text-slate-500">
-                Charge (₱, 0 if none)
-                <input type="number" min={0} step="0.01" inputMode="decimal" className={`${inputClass} mt-1`} placeholder="0.00" value={r.charge} onChange={(e) => setRow(i, { charge: e.target.value })} />
-              </label>
-            </div>
+            <label className="block text-xs font-semibold text-slate-500">
+              How many
+              <input type="number" min={1} className={`${inputClass} mt-1 !w-24 text-center`} value={r.quantity} onChange={(e) => setRow(i, { quantity: Number(e.target.value) })} />
+            </label>
             <input className={inputClass} placeholder="What's wrong, e.g. pin 7 broken" value={r.note} onChange={(e) => setRow(i, { note: e.target.value })} />
           </div>
         ))}
         <button
           type="button"
-          onClick={() => setRows([...rows, { item_name: items[0]?.item_name ?? '', problem: 'damaged', quantity: 1, charge: '', note: '' }])}
+          onClick={() => setRows([...rows, { item_name: items[0]?.item_name ?? '', problem: 'damaged', quantity: 1, note: '' }])}
           className="text-sm font-semibold text-link"
         >
           + Add another item
         </button>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          Total charge to the leader: <b>₱{total.toFixed(2)}</b>. Their ID is given back; the charge goes to their school account.
+          The leader gets their ID back. The admin will set the price and send it to accounting for the leader's school account.
         </p>
         {error && <p className="text-sm text-flag">{error}</p>}
         <div className="flex justify-end">
