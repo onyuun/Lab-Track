@@ -4,7 +4,7 @@ import { searchTerm, useDebounced } from '../../lib/useDebounced'
 import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
-import { LAB_NAME, loadDepartments, type Department } from '../../lib/inventory'
+import { loadDepartments, type Department } from '../../lib/inventory'
 import EditPersonDialog, { type EditablePerson } from '../../components/admin/EditPersonDialog'
 import Avatar from '../../components/Avatar'
 import { personName, ROLE_COLOR, ROLE_LABEL, type Role } from '../../lib/types'
@@ -170,9 +170,9 @@ export default function People() {
                     aria-label={`Lab of ${personName(p)}`}
                   >
                     <option value="">Pick a lab</option>
-                    {depts.map((d) => (
+                    {depts.filter((d) => !d.hidden || d.id === p.department_id).map((d) => (
                       <option key={d.id} value={d.id}>
-                        {LAB_NAME[d.code] ?? d.name}
+                        {d.name}
                       </option>
                     ))}
                   </select>

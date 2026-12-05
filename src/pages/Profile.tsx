@@ -5,7 +5,7 @@ import Avatar from '../components/Avatar'
 import ProgramPicker, { type Program } from '../components/auth/ProgramPicker'
 import { inputClass, primaryButton } from '../components/Modal'
 import { ROLE_LABEL } from '../lib/types'
-import { LAB_NAME, loadDepartments, type Department } from '../lib/inventory'
+import { loadDepartments, type Department } from '../lib/inventory'
 
 const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
 const label = 'mb-1 block text-sm font-semibold text-slate-600 dark:text-slate-300'
@@ -187,7 +187,7 @@ export default function Profile() {
           </div>
           <div>
             <dt className="text-slate-500">Lab</dt>
-            <dd className="font-semibold">{lab ? (LAB_NAME[lab.code] ?? lab.name) : '–'}</dd>
+            <dd className="font-semibold">{lab ? lab.name : '–'}</dd>
           </div>
         </dl>
         <p className="text-xs text-slate-400">Your role and lab are set by the lab admin.</p>

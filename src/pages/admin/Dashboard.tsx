@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
-import { LAB_NAME, loadDepartments, loadLowStock, type Department, type LowStock } from '../../lib/inventory'
+import { loadDepartments, loadLowStock, type Department, type LowStock } from '../../lib/inventory'
 import { personName, STATUS_LABEL, type ClassRow, type Person, type RequestStatus, type Role } from '../../lib/types'
 
 type Teacher = Person & { classes: (ClassRow & { class_members: { count: number }[] })[] }
@@ -114,7 +114,7 @@ export default function Dashboard() {
               return (
                 <li key={x.item_id} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <Link to={`/inventory/${dept?.code.toLowerCase() ?? ''}`} className="min-w-0 truncate font-medium hover:text-link">
-                    {x.name} <span className="font-normal text-slate-400">· {dept ? (LAB_NAME[dept.code] ?? dept.name) : ''}</span>
+                    {x.name} <span className="font-normal text-slate-400">· {dept ? dept.name : ''}</span>
                   </Link>
                   <span className="shrink-0 font-semibold text-flag">
                     {x.available} of {x.total_qty} {x.unit} left
