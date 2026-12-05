@@ -37,7 +37,7 @@ export default function Dashboard() {
   useEffect(() => {
     const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString()
     Promise.all([
-      supabase.from('profiles').select('id, full_name, email, role'),
+      supabase.from('profiles').select('id, full_name, email, role').eq('email_verified', true),
       supabase.from('classes').select('*, class_members(count)').order('subject_code'),
       supabase.from('material_requests').select('status, created_at').gte('created_at', weekAgo),
       supabase.from('request_findings').select('id', { count: 'exact', head: true }).is('sent_at', null).is('dismissed_at', null),

@@ -35,10 +35,14 @@ export default function People() {
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState('')
+  const [unverified, setUnverified] = useState(0)
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('profiles').select('id, email, full_name, id_number, role, department_id, programs(name)').order('full_name')
-    setRows((data as unknown as Row[]) ?? [])
+    const { data } = await supabase.from('profiles').select('id, email, full_name, id_number, role, department_id, email_verified, programs(name)').order('full_name')
+    const all = (data as unknown as (Row & { email_verified: boolean })[]) ?? []
+    // Sign-ups that never entered their email code aren't real accounts yet.
+    setRows(all.filter((p) => p.email_verified))
+    setUnverified(all.filter((p) => !p.email_verified).length)
   }, [])
 
   useEffect(() => {
@@ -89,6 +93,11 @@ export default function People() {
       </div>
 
       {error && <p className="mb-3 text-sm text-flag">{error}</p>}
+      {unverified > 0 && (
+        <p className="mb-3 text-sm text-slate-500">
+          {unverified} sign-up{unverified > 1 ? 's haven’t' : ' hasn’t'} verified their email yet, so {unverified > 1 ? 'they’re' : 'it’s'} hidden.
+        </p>
+      )}
 
       {rows === null ? (
         <div className="h-24 animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
