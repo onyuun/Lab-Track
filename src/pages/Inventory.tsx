@@ -8,9 +8,9 @@ import Modal, { inputClass, primaryButton } from '../components/Modal'
 import { isLow, LAB_NAME, loadDepartments, loadLabSummary, loadLowStock, withStock, type Department, type InventoryItem, type LabSummary, type StockRow } from '../lib/inventory'
 
 const LAB_STYLE: Record<string, string> = {
-  CPE: 'from-sky-400 to-link',
-  CHEM: 'from-emerald-400 to-brand',
-  PHYS: 'from-violet-400 to-violet-600',
+  CPE: 'from-sky-300 to-blue-500',
+  CHEM: 'from-teal-300 to-cyan-500',
+  PHYS: 'from-indigo-300 to-violet-500',
 }
 
 // Inventory home: one card per lab.
@@ -282,7 +282,7 @@ function ItemEditor({ item, departmentId, onClose, onSaved }: { item: StockRow |
               key={k}
               type="button"
               onClick={() => setForm({ ...form, kind: k, unit: k === 'equipment' ? 'units' : 'pcs' })}
-              className={`flex-1 rounded-full border-2 py-2 font-semibold ${form.kind === k ? 'border-brand bg-green-50 text-brand dark:bg-green-900/20' : 'border-slate-200 text-slate-500 dark:border-slate-600'}`}
+              className={`flex-1 rounded-full border-2 py-2 font-semibold ${form.kind === k ? 'border-brand bg-brand-soft text-brand dark:bg-blue-900/20' : 'border-slate-200 text-slate-500 dark:border-slate-600'}`}
             >
               {k === 'component' ? 'Component (ICs, wires…)' : 'Equipment (trainers…)'}
             </button>

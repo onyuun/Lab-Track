@@ -85,14 +85,14 @@ export default function ManualCard({ cls, isOwner, onChange }: { cls: ClassRow; 
           <>
             <button
               onClick={() => setLinking(!linking)}
-              className="rounded-full border-2 border-brand px-5 py-2 font-semibold text-brand hover:bg-green-50 dark:hover:bg-slate-700"
+              className="rounded-full border-2 border-brand px-5 py-2 font-semibold text-brand hover:bg-brand-soft dark:hover:bg-slate-700"
             >
               {cls.manual_url ? 'Change link' : 'Paste link'}
             </button>
             <button
               onClick={() => input.current?.click()}
               disabled={busy}
-              className="rounded-full border-2 border-brand px-6 py-2 font-semibold text-brand hover:bg-green-50 disabled:opacity-60 dark:hover:bg-slate-700"
+              className="rounded-full border-2 border-brand px-6 py-2 font-semibold text-brand hover:bg-brand-soft disabled:opacity-60 dark:hover:bg-slate-700"
             >
               {busy ? 'Saving…' : cls.manual_path ? 'Replace PDF' : 'Upload PDF'}
             </button>

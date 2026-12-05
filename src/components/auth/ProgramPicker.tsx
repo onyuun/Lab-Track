@@ -115,7 +115,7 @@ export default function ProgramPicker({ value, onChange }: { value: Program | nu
                   choose(p)
                 }}
                 onMouseEnter={() => setActive(i)}
-                className={`cursor-pointer px-4 py-2 ${i === active ? 'bg-green-50 dark:bg-slate-700' : ''}`}
+                className={`cursor-pointer px-4 py-2 ${i === active ? 'bg-brand-soft dark:bg-slate-700' : ''}`}
               >
                 <p className="text-sm text-slate-800 dark:text-white">{p.name}</p>
                 <p className="text-xs text-slate-400">{p.college}</p>

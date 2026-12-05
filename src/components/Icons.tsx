@@ -27,13 +27,28 @@ export const SunIcon = ({ className = base }: P) => (
     <path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0-5h0v3h0V2Zm0 17v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1m0-14.2L17 7M7 17l-2.1 2.1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
   </svg>
 )
+// LabTrack mark: a flask whose liquid line is a check, on a soft blue tile.
 export const FlaskLogo = ({ className = 'h-8 w-8' }: P) => (
-  <svg viewBox="0 0 32 32" className={className} aria-hidden>
-    <rect width="32" height="32" rx="9" fill="#2ecc71" />
-    <path d="M13 7h6M14 7v6l-5.5 9.5A2 2 0 0 0 10.2 25h11.6a2 2 0 0 0 1.7-2.5L18 13V7" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M11.5 20h9" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+  <svg viewBox="0 0 40 40" className={className} aria-hidden>
+    <defs>
+      <linearGradient id="lt-bg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#8db8ff" />
+        <stop offset="1" stopColor="#4a7ce8" />
+      </linearGradient>
+    </defs>
+    <rect width="40" height="40" rx="12" fill="url(#lt-bg)" />
+    <path d="M16 9h8M17.5 9v8.2L11 28.6A2.6 2.6 0 0 0 13.3 32.5h13.4a2.6 2.6 0 0 0 2.3-3.9L22.5 17.2V9" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="m15.5 26 3 3 6-6.5" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 )
+
+// "Lab" strong, "Track" in brand blue.
+export const Wordmark = ({ className = 'text-lg' }: { className?: string }) => (
+  <span className={`font-display font-bold tracking-tight text-slate-800 dark:text-white ${className}`}>
+    Lab<span className="text-brand">Track</span>
+  </span>
+)
+
 export const DeskIcon = ({ className = base }: P) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
     <path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3H3V5Zm0 5h18v2h-1v9h-2v-9H6v9H4v-9H3v-2Zm5-5v1h8V5H8Z" />
