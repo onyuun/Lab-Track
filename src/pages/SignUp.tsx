@@ -6,12 +6,7 @@ import { useAuth } from '../auth/AuthProvider'
 import AuthLayout, { bigButton, fieldClass } from '../components/auth/AuthLayout'
 import PasswordInput from '../components/auth/PasswordInput'
 import Stepper from '../components/auth/Stepper'
-
-const DEPARTMENTS = [
-  { code: 'CPE', name: 'Computer Engineering' },
-  { code: 'CHEM', name: 'Chemistry' },
-  { code: 'PHYS', name: 'Physics' },
-]
+import ProgramPicker, { type Program } from '../components/auth/ProgramPicker'
 
 function Check({ ok, children }: { ok: boolean; children: string }) {
   return (
@@ -37,7 +32,7 @@ export default function SignUp() {
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [idNumber, setIdNumber] = useState('')
-  const [department, setDepartment] = useState('CPE')
+  const [program, setProgram] = useState<Program | null>(null)
 
   // Step 3 and 4
   const [code, setCode] = useState('')
@@ -73,6 +68,10 @@ export default function SignUp() {
 
   async function createAccount(e: FormEvent) {
     e.preventDefault()
+    if (!program) {
+      setError('Please choose your program.')
+      return
+    }
     setBusy(true)
     setError('')
     const { data, error } = await supabase.auth.signUp({
@@ -84,7 +83,7 @@ export default function SignUp() {
           first_name: firstName.trim(),
           last_name: lastName.trim(),
           id_number: idNumber.trim(),
-          department,
+          program_id: program?.id ?? null,
         },
       },
     })
@@ -194,21 +193,15 @@ export default function SignUp() {
             <input className={fieldClass} placeholder="First name" autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} aria-label="First name" required />
             <input className={fieldClass} placeholder="Last name" autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} aria-label="Last name" required />
             <input
-              className={fieldClass}
+              className={`${fieldClass} sm:col-span-2`}
               placeholder="School ID number"
               value={idNumber}
               onChange={(e) => setIdNumber(e.target.value)}
               aria-label="School ID number"
               required
             />
-            <select className={fieldClass} value={department} onChange={(e) => setDepartment(e.target.value)} aria-label="Department">
-              {DEPARTMENTS.map((d) => (
-                <option key={d.code} value={d.code}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
           </div>
+          <ProgramPicker value={program} onChange={setProgram} />
           <p className="text-xs text-slate-400">Your ID number is what the NAS checks when you borrow lab items.</p>
 
           {error && <p className="text-sm text-flag">{error}</p>}
