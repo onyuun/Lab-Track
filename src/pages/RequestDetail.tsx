@@ -4,7 +4,11 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import Modal, { inputClass, primaryButton } from '../components/Modal'
 import StatusPill from '../components/requests/StatusPill'
+import NasPanel from '../components/requests/NasPanel'
 import {
+  isStaff,
+  peso,
+  type Finding,
   formatWhen,
   personName,
   STATUS_HINT,
@@ -48,8 +52,10 @@ function Timeline({ status }: { status: RequestStatus }) {
 
 export default function RequestDetail() {
   const { requestId = '' } = useParams()
-  const { session } = useAuth()
+  const { session, profile } = useAuth()
   const me = session?.user.id
+  const staff = isStaff(profile?.role)
+  const [findings, setFindings] = useState<Finding[]>([])
   const [req, setReq] = useState<Full | null | undefined>(undefined)
   const [items, setItems] = useState<RequestItem[]>([])
   const [reports, setReports] = useState<IssueReport[]>([])
@@ -66,17 +72,19 @@ export default function RequestDetail() {
       .maybeSingle()
     setReq(r as Full | null)
     if (!r) return
-    const [{ data: it }, { data: rep }, { data: mem }] = await Promise.all([
+    const [{ data: it }, { data: rep }, { data: mem }, { data: fnd }] = await Promise.all([
       supabase.from('request_items').select('*').eq('request_id', requestId).order('position'),
       supabase.from('issue_reports').select('*').eq('request_id', requestId).order('created_at'),
       supabase.from('group_members').select('is_leader').eq('group_id', r.group_id).eq('student_id', me ?? '').maybeSingle(),
+      supabase.from('request_findings').select('*').eq('request_id', requestId).order('created_at'),
     ])
+    setFindings((fnd as Finding[]) ?? [])
     setItems((it as RequestItem[]) ?? [])
     const reps = (rep as IssueReport[]) ?? []
     setReports(reps)
     setMyRole({ member: !!mem, leader: !!mem?.is_leader })
     const ids = [...new Set([r.requested_by, ...reps.map((x) => x.reported_by)])]
-    const { data: p } = await supabase.from('profiles').select('id, full_name, email').in('id', ids)
+    const { data: p } = await supabase.from('profiles').select('id, full_name, email, id_number').in('id', ids)
     setPeople(new Map(((p as Person[]) ?? []).map((x) => [x.id, x])))
   }, [requestId, me])
 
@@ -106,9 +114,15 @@ export default function RequestDetail() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <Link to={`/classes/${req.class_id}/experiments/${req.experiment_id}`} className="text-sm font-semibold text-link">
-        ← Back to experiment
-      </Link>
+      {staff ? (
+        <Link to="/desk" className="text-sm font-semibold text-link">
+          ← Back to lab desk
+        </Link>
+      ) : (
+        <Link to={`/classes/${req.class_id}/experiments/${req.experiment_id}`} className="text-sm font-semibold text-link">
+          ← Back to experiment
+        </Link>
+      )}
 
       <section className={card}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -122,13 +136,44 @@ export default function RequestDetail() {
           <StatusPill status={req.status} />
         </div>
         <Timeline status={req.status} />
-        <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-700 dark:text-slate-200">{STATUS_HINT[req.status]}</p>
+        {!staff && (
+          <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-700 dark:text-slate-200">{STATUS_HINT[req.status]}</p>
+        )}
         {req.staff_note && (
           <p className="mt-3 text-sm">
             <span className="font-semibold">NAS note:</span> {req.staff_note}
           </p>
         )}
+        {req.status === 'released' && (
+          <p className="mt-3 text-sm text-violet-700 dark:text-violet-300">
+            The NAS is holding {personName(people.get(req.requested_by))}'s school ID{req.id_held ? ` (${req.id_held})` : ''}.
+          </p>
+        )}
+        {req.id_returned && <p className="mt-3 text-sm text-slate-500">School ID given back.</p>}
       </section>
+
+      {findings.length > 0 && (
+        <section className={card}>
+          <h2 className="mb-1 font-display font-semibold text-slate-800 dark:text-white">Charges</h2>
+          <p className="mb-3 text-sm text-slate-500">Charged to {personName(people.get(req.requested_by))}'s school account.</p>
+          <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+            {findings.map((f) => (
+              <li key={f.id} className="flex items-start justify-between gap-3 py-2 text-sm">
+                <div className="min-w-0">
+                  <p>
+                    <span className="font-semibold">{f.item_name}</span> × {f.quantity} · {f.problem === 'missing' ? 'Missing' : 'Damaged'}
+                  </p>
+                  {f.note && <p className="text-slate-500">{f.note}</p>}
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="font-semibold">{peso(f.charge)}</p>
+                  <p className={`text-xs ${f.settled ? 'text-brand' : 'text-amber-600'}`}>{f.settled ? 'Settled' : 'Unpaid'}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className={card}>
         <h2 className="mb-3 font-display font-semibold text-slate-800 dark:text-white">Items ({items.length})</h2>
@@ -178,6 +223,10 @@ export default function RequestDetail() {
             </ul>
           )}
         </section>
+      )}
+
+      {staff && (
+        <NasPanel req={req} leader={people.get(req.requested_by)} items={items} reports={reports} onDone={load} />
       )}
 
       {error && <p className="text-sm text-flag">{error}</p>}

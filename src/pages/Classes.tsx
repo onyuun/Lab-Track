@@ -35,7 +35,7 @@ export default function Classes() {
   return (
     <div className="mx-auto max-w-6xl">
       <h2 className="mb-6 font-display text-lg font-semibold text-slate-500">
-        {isFaculty ? 'Classes you teach' : 'Active Classes'}
+        {profile?.role === 'nas' ? 'All classes' : isFaculty ? 'Classes you teach' : 'Active Classes'}
       </h2>
       {error && <p className="mb-4 text-flag">{error}</p>}
 
@@ -43,12 +43,14 @@ export default function Classes() {
         {classes === null
           ? [0, 1].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />)
           : classes.map((c) => <ClassCard key={c.id} c={c} />)}
-        <button onClick={() => setDialog(isFaculty ? 'create' : 'join')} className={dashedCard}>
-          {isFaculty ? '+ Create class' : '+ Join class'}
-        </button>
+        {profile?.role !== 'nas' && (
+          <button onClick={() => setDialog(isFaculty ? 'create' : 'join')} className={dashedCard}>
+            {isFaculty ? '+ Create class' : '+ Join class'}
+          </button>
+        )}
       </div>
 
-      {classes?.length === 0 && (
+      {classes?.length === 0 && profile?.role !== 'nas' && (
         <p className="mt-6 text-sm text-slate-400">
           {isFaculty
             ? 'Create your first class. LabTrack gives you a code to share with your students.'

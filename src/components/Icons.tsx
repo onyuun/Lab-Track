@@ -34,3 +34,13 @@ export const FlaskLogo = ({ className = 'h-8 w-8' }: P) => (
     <path d="M11.5 20h9" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
   </svg>
 )
+export const DeskIcon = ({ className = base }: P) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+    <path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v3H3V5Zm0 5h18v2h-1v9h-2v-9H6v9H4v-9H3v-2Zm5-5v1h8V5H8Z" />
+  </svg>
+)
+export const ChargesIcon = ({ className = base }: P) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+    <path d="M6 2h12a1 1 0 0 1 1 1v19l-3-2-2 2-2-2-2 2-2-2-3 2V3a1 1 0 0 1 1-1Zm2 5v2h8V7H8Zm0 4v2h8v-2H8Zm0 4v2h5v-2H8Z" />
+  </svg>
+)

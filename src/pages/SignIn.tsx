@@ -22,7 +22,7 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false)
 
   // Stay on this page while a reset is in progress: the code signs the person in first.
-  if (session && mode === 'signin') return <Navigate to="/classes" replace />
+  if (session && mode === 'signin') return <Navigate to="/" replace />
 
   async function sendCode() {
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim())
@@ -44,7 +44,7 @@ export default function SignIn() {
       setError(upd.message.includes('different') ? 'Choose a password different from your old one.' : upd.message)
       return
     }
-    navigate('/classes', { replace: true })
+    navigate('/', { replace: true })
   }
 
   async function submit(e: FormEvent) {
