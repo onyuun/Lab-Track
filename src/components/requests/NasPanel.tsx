@@ -27,6 +27,7 @@ export default function NasPanel({
   const [busy, setBusy] = useState(false)
   const [idChecked, setIdChecked] = useState(false)
   const [flagging, setFlagging] = useState(false)
+  const open = reports.filter((r) => !r.resolution)
 
   async function act(action: string, findings: unknown[] = []) {
     setBusy(true)
@@ -101,6 +102,12 @@ export default function NasPanel({
             </>
           )}
         </p>
+        {open.length > 0 && (
+          <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
+            The group reported {open.length} problem{open.length > 1 ? 's' : ''}. Tap {open.length > 1 ? 'each one' : 'it'} above to replace the
+            item, charge the leader, or mark it no fault.
+          </p>
+        )}
         <div className="mt-4">
           <button disabled={busy} onClick={() => act('return')} className={primaryButton}>
             Items returned
@@ -115,10 +122,10 @@ export default function NasPanel({
           Check every item. If all are complete and working, clear it and give back the ID. If something is missing or damaged, record it.
           The charge goes to the group leader's school account.
         </p>
-        {reports.length > 0 && (
+        {open.length > 0 && (
           <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
-            The group reported {reports.length} problem{reports.length > 1 ? 's' : ''} while using the items. See below. Those happened before
-            return, so decide if a charge is fair.
+            {open.length} reported problem{open.length > 1 ? 's are' : ' is'} still open. Tap {open.length > 1 ? 'each one' : 'it'} above to
+            replace, charge, or mark no fault.
           </p>
         )}
         {noteBox('Note (optional)')}
@@ -143,7 +150,7 @@ export default function NasPanel({
       {flagging && (
         <FlagModal
           items={items}
-          reports={reports}
+          reports={open}
           busy={busy}
           error={error}
           onClose={() => setFlagging(false)}

@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthProvider'
 import Modal, { inputClass, primaryButton } from '../components/Modal'
 import StatusPill from '../components/requests/StatusPill'
 import NasPanel from '../components/requests/NasPanel'
+import ReportCard, { ResolveModal } from '../components/requests/ReportCard'
 import {
   isStaff,
   peso,
@@ -62,6 +63,7 @@ export default function RequestDetail() {
   const [people, setPeople] = useState<Map<string, Person>>(new Map())
   const [myRole, setMyRole] = useState<{ member: boolean; leader: boolean }>({ member: false, leader: false })
   const [reporting, setReporting] = useState(false)
+  const [resolving, setResolving] = useState<IssueReport | null>(null)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
@@ -210,14 +212,13 @@ export default function RequestDetail() {
           ) : (
             <ul className="space-y-2">
               {reports.map((r) => (
-                <li key={r.id} className="rounded-xl bg-red-50 p-3 text-sm dark:bg-red-900/20">
-                  <p>
-                    <span className="font-semibold">{r.item_name}</span> · {r.kind === 'missing' ? 'Missing' : 'Broken'}
-                  </p>
-                  {r.details && <p className="text-slate-600 dark:text-slate-300">{r.details}</p>}
-                  <p className="text-xs text-slate-500">
-                    {personName(people.get(r.reported_by))}, {formatWhen(r.created_at)}
-                  </p>
+                <li key={r.id}>
+                  <ReportCard
+                    report={r}
+                    reporter={personName(people.get(r.reported_by))}
+                    charge={findings.find((f) => f.report_id === r.id)?.charge}
+                    onOpen={staff && !r.resolution && ['approved', 'released', 'returned'].includes(req.status) ? () => setResolving(r) : undefined}
+                  />
                 </li>
               ))}
             </ul>
@@ -236,6 +237,18 @@ export default function RequestDetail() {
             Cancel request
           </button>
         </div>
+      )}
+
+      {resolving && (
+        <ResolveModal
+          report={resolving}
+          leader={personName(people.get(req.requested_by))}
+          onClose={() => setResolving(null)}
+          onDone={() => {
+            setResolving(null)
+            load()
+          }}
+        />
       )}
 
       {reporting && (

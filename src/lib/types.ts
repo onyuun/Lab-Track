@@ -148,6 +148,7 @@ export type Finding = {
   charged_to: string
   recorded_by: string
   settled: boolean
+  report_id: string | null
   created_at: string
 }
 
@@ -165,6 +166,9 @@ export type IssueReport = {
   details: string
   reported_by: string
   created_at: string
+  resolution: 'replaced' | 'charged' | 'no_fault' | null
+  resolution_note: string
+  resolved_at: string | null
 }
 
 export const formatWhen = (iso: string) =>
