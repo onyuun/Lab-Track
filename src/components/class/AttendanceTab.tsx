@@ -1,29 +1,40 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { downloadExcel } from '../../lib/excel'
-import { formatLabDate } from '../../lib/types'
+import { formatLabDate, todayPH } from '../../lib/types'
+import MonthCalendar, { monthOf } from './MonthCalendar'
 
 export type Student = { id: string; full_name: string; email: string }
-type Status = 'present' | 'late' | 'absent' | 'excused'
+export type Status = 'present' | 'late' | 'absent' | 'excused'
 type Row = { session_date: string; student_id: string; status: Status }
 
-const STATUSES: { s: Status; label: string; short: string; on: string }[] = [
-  { s: 'present', label: 'Present', short: 'P', on: 'bg-brand text-white' },
-  { s: 'late', label: 'Late', short: 'L', on: 'bg-amber-500 text-white' },
-  { s: 'absent', label: 'Absent', short: 'A', on: 'bg-flag text-white' },
-  { s: 'excused', label: 'Excused', short: 'E', on: 'bg-slate-500 text-white' },
+export const STATUSES: { s: Status; label: string; on: string; soft: string; dot: string }[] = [
+  { s: 'present', label: 'Present', on: 'bg-brand text-white', soft: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-200', dot: 'bg-brand' },
+  { s: 'late', label: 'Late', on: 'bg-amber-500 text-white', soft: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200', dot: 'bg-amber-500' },
+  { s: 'absent', label: 'Absent', on: 'bg-flag text-white', soft: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200', dot: 'bg-flag' },
+  { s: 'excused', label: 'Excused', on: 'bg-slate-500 text-white', soft: 'bg-slate-200 text-slate-700 dark:bg-slate-600 dark:text-slate-100', dot: 'bg-slate-400' },
 ]
-
-const today = () => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 export const nameOf = (s: { full_name: string; email: string }) => s.full_name || s.email
+const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0)
 
-// Teacher's attendance for the whole class: pick a day, tap a status for each student.
-export default function AttendanceTab({ classId, students, canEdit, fileName }: { classId: string; students: Student[]; canEdit: boolean; fileName: string }) {
+// Teacher's attendance: a calendar of class days, the roster for the picked day, and a summary per student.
+export default function AttendanceTab({
+  classId,
+  students,
+  labDates,
+  canEdit,
+  fileName,
+}: {
+  classId: string
+  students: Student[]
+  labDates: string[]
+  canEdit: boolean
+  fileName: string
+}) {
   const [rows, setRows] = useState<Row[]>([])
-  const [date, setDate] = useState(today())
+  const [date, setDate] = useState(todayPH())
+  const [month, setMonth] = useState(monthOf(todayPH()))
+  const [view, setView] = useState<'day' | 'summary'>('day')
   const [error, setError] = useState('')
   const sorted = useMemo(() => [...students].sort((a, b) => nameOf(a).localeCompare(nameOf(b))), [students])
 
@@ -36,29 +47,23 @@ export default function AttendanceTab({ classId, students, canEdit, fileName }: 
     load()
   }, [load])
 
-  const dates = useMemo(() => [...new Set([...rows.map((r) => r.session_date), date])].sort().reverse(), [rows, date])
-  const forDay = new Map(rows.filter((r) => r.session_date === date).map((r) => [r.student_id, r.status]))
+  const byDay = useMemo(() => {
+    const m = new Map<string, Row[]>()
+    rows.forEach((r) => m.set(r.session_date, [...(m.get(r.session_date) ?? []), r]))
+    return m
+  }, [rows])
+  const days = [...byDay.keys()].sort()
+  const forDay = new Map((byDay.get(date) ?? []).map((r) => [r.student_id, r.status]))
+  const labs = new Set(labDates)
 
-  async function mark(studentIds: string[], status: Status) {
+  async function mark(ids: string[], status: Status | null) {
+    if (!canEdit || !ids.length) return
     setError('')
-    const next = rows.filter((r) => !(r.session_date === date && studentIds.includes(r.student_id)))
-    setRows([
-      ...next,
-      ...studentIds.map((id) => ({
-        session_date: date,
-        student_id: id,
-        status,
-      })),
-    ])
-    const { error } = await supabase.from('attendance').upsert(
-      studentIds.map((id) => ({
-        class_id: classId,
-        session_date: date,
-        student_id: id,
-        status,
-        updated_at: new Date().toISOString(),
-      })),
-    )
+    const rest = rows.filter((r) => !(r.session_date === date && ids.includes(r.student_id)))
+    setRows(status ? [...rest, ...ids.map((id) => ({ session_date: date, student_id: id, status }))] : rest)
+    const { error } = status
+      ? await supabase.from('attendance').upsert(ids.map((id) => ({ class_id: classId, session_date: date, student_id: id, status, updated_at: new Date().toISOString() })))
+      : await supabase.from('attendance').delete().eq('class_id', classId).eq('session_date', date).in('student_id', ids)
     if (error) {
       setError(error.message)
       load()
@@ -67,96 +72,171 @@ export default function AttendanceTab({ classId, students, canEdit, fileName }: 
 
   function totals(id: string) {
     const mine = rows.filter((r) => r.student_id === id)
-    return STATUSES.map((x) => mine.filter((r) => r.status === x.s).length)
+    const c = Object.fromEntries(STATUSES.map((x) => [x.s, mine.filter((r) => r.status === x.s).length])) as Record<Status, number>
+    return { ...c, rate: pct(c.present + c.late, days.length) }
   }
 
   function exportFile() {
-    const days = [...new Set(rows.map((r) => r.session_date))].sort()
     const map = new Map(rows.map((r) => [`${r.student_id}|${r.session_date}`, r.status]))
     downloadExcel(
       `${fileName} attendance`,
-      ['Student', 'Email', ...days, 'Present', 'Late', 'Absent', 'Excused'],
-      sorted.map((s) => [nameOf(s), s.email, ...days.map((d) => map.get(`${s.id}|${d}`) ?? ''), ...totals(s.id)]),
+      ['Student', 'Email', ...days, 'Present', 'Late', 'Absent', 'Excused', 'Attendance %'],
+      sorted.map((s) => {
+        const t = totals(s.id)
+        return [nameOf(s), s.email, ...days.map((d) => map.get(`${s.id}|${d}`) ?? ''), t.present, t.late, t.absent, t.excused, t.rate]
+      }),
     )
   }
 
+  const dayCount = (st: Status) => [...forDay.values()].filter((x) => x === st).length
   const unmarked = sorted.filter((s) => !forDay.has(s.id)).map((s) => s.id)
+  const toggle = 'rounded-full px-4 py-1.5 text-sm font-semibold'
 
   return (
-    <section className="rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark">
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => e.target.value && setDate(e.target.value)}
-            className="rounded-full bg-slate-100 px-4 py-2 text-sm dark:bg-slate-700"
-            aria-label="Day"
-          />
-          <select
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="rounded-full bg-slate-100 px-4 py-2 text-sm dark:bg-slate-700"
-            aria-label="Past days"
-          >
-            {dates.map((d) => (
-              <option key={d} value={d}>
-                {formatLabDate(d)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex gap-2">
-          {canEdit && unmarked.length > 0 && (
-            <button onClick={() => mark(unmarked, 'present')} className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
-              Mark the rest present
-            </button>
-          )}
-          <button
-            onClick={exportFile}
-            disabled={!rows.length}
-            className="rounded-full border-2 border-slate-200 px-4 py-1.5 text-sm font-semibold text-slate-600 disabled:opacity-40 dark:border-slate-600 dark:text-slate-300"
-          >
-            Export to Excel
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
+          <button className={`${toggle} ${view === 'day' ? 'bg-brand text-white' : 'text-slate-500'}`} onClick={() => setView('day')}>
+            Take attendance
+          </button>
+          <button className={`${toggle} ${view === 'summary' ? 'bg-brand text-white' : 'text-slate-500'}`} onClick={() => setView('summary')}>
+            Summary
           </button>
         </div>
+        <button
+          onClick={exportFile}
+          disabled={!rows.length}
+          className="rounded-full border-2 border-slate-200 bg-white px-4 py-1.5 text-sm font-semibold text-slate-600 disabled:opacity-40 dark:border-slate-600 dark:bg-card-dark dark:text-slate-300"
+        >
+          Export to Excel
+        </button>
       </div>
-      {error && <p className="mb-3 text-sm text-flag">{error}</p>}
-      {sorted.length === 0 ? (
-        <p className="text-sm text-slate-400">No students yet.</p>
+      {error && <p className="text-sm text-flag">{error}</p>}
+
+      {view === 'day' ? (
+        <div className="grid gap-5 lg:grid-cols-[20rem_1fr]">
+          <section className="self-start rounded-2xl bg-white p-5 shadow-sm dark:bg-card-dark">
+            <MonthCalendar
+              month={month}
+              onMonth={setMonth}
+              selected={date}
+              onSelect={setDate}
+              today={todayPH()}
+              look={(d) => {
+                const r = byDay.get(d)
+                const bad = r?.filter((x) => x.status === 'absent').length ?? 0
+                return {
+                  tone: r ? (bad ? 'bg-amber-50 text-slate-800 dark:bg-amber-900/30 dark:text-white' : 'bg-green-50 text-slate-800 dark:bg-green-900/30 dark:text-white') : undefined,
+                  mark: (
+                    <>
+                      {r && <span className={`h-1.5 w-1.5 rounded-full ${bad ? 'bg-amber-500' : 'bg-brand'}`} />}
+                      {labs.has(d) && <span className="h-1.5 w-1.5 rounded-full bg-link" />}
+                    </>
+                  ),
+                  title: [r ? `${r.length} marked` : '', labs.has(d) ? 'Lab day' : ''].filter(Boolean).join(' · '),
+                }
+              }}
+            />
+            <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-brand" /> Taken
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-amber-500" /> Has absences
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-link" /> Lab day
+              </span>
+            </div>
+          </section>
+
+          <section className="rounded-2xl bg-white p-5 shadow-sm dark:bg-card-dark">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-display text-lg font-semibold text-slate-800 dark:text-white">{formatLabDate(date)}</p>
+                <p className="text-sm text-slate-500">
+                  {STATUSES.map((x) => `${dayCount(x.s)} ${x.label.toLowerCase()}`).join(' · ')}
+                  {unmarked.length > 0 && ` · ${unmarked.length} not marked`}
+                </p>
+              </div>
+              {canEdit && unmarked.length > 0 && (
+                <button onClick={() => mark(unmarked, 'present')} className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
+                  Mark the rest present
+                </button>
+              )}
+            </div>
+            {sorted.length === 0 ? (
+              <p className="text-sm text-slate-400">No students yet.</p>
+            ) : (
+              <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+                {sorted.map((s) => {
+                  const cur = forDay.get(s.id)
+                  return (
+                    <li key={s.id} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${cur ? STATUSES.find((x) => x.s === cur)!.dot : 'bg-slate-200 dark:bg-slate-600'}`} />
+                        <span className="truncate font-medium">{nameOf(s)}</span>
+                      </span>
+                      <div className="grid grid-cols-4 gap-1 rounded-full bg-slate-100 p-1 sm:w-80 dark:bg-slate-700">
+                        {STATUSES.map((x) => (
+                          <button
+                            key={x.s}
+                            disabled={!canEdit}
+                            onClick={() => mark([s.id], cur === x.s ? null : x.s)}
+                            className={`rounded-full py-1.5 text-xs font-semibold transition ${cur === x.s ? x.on : 'text-slate-500 dark:text-slate-300'} ${canEdit ? 'hover:bg-white/70 dark:hover:bg-slate-600' : 'cursor-default'}`}
+                          >
+                            {x.label}
+                          </button>
+                        ))}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
       ) : (
-        <ul className="divide-y divide-slate-100 dark:divide-slate-700">
-          {sorted.map((s) => {
-            const cur = forDay.get(s.id)
-            const t = totals(s.id)
-            return (
-              <li key={s.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="truncate font-medium">{nameOf(s)}</p>
-                  <p className="text-xs text-slate-400">
-                    {t[0]} present · {t[1]} late · {t[2]} absent
-                    {t[3] ? ` · ${t[3]} excused` : ''}
-                  </p>
-                </div>
-                <div className="flex gap-1.5">
-                  {STATUSES.map((x) => (
-                    <button
-                      key={x.s}
-                      disabled={!canEdit}
-                      onClick={() => mark([s.id], x.s)}
-                      title={x.label}
-                      className={`h-9 rounded-full px-3 text-sm font-semibold sm:w-24 ${cur === x.s ? x.on : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'} ${canEdit ? '' : 'cursor-default'}`}
-                    >
-                      <span className="sm:hidden">{x.short}</span>
-                      <span className="hidden sm:inline">{x.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </li>
-            )
-          })}
-        </ul>
+        <section className="overflow-x-auto rounded-2xl bg-white shadow-sm dark:bg-card-dark">
+          <table className="w-full min-w-[36rem] text-sm">
+            <thead className="text-left text-xs uppercase tracking-wide text-slate-400">
+              <tr>
+                <th className="px-5 py-3">Student</th>
+                {STATUSES.map((x) => (
+                  <th key={x.s} className="px-3 py-3 text-center">
+                    {x.label}
+                  </th>
+                ))}
+                <th className="px-5 py-3">Attendance ({days.length} days)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+              {sorted.map((s) => {
+                const t = totals(s.id)
+                return (
+                  <tr key={s.id}>
+                    <td className="px-5 py-2.5 font-medium">{nameOf(s)}</td>
+                    {STATUSES.map((x) => (
+                      <td key={x.s} className="px-3 py-2.5 text-center">
+                        {t[x.s] ? <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${x.soft}`}>{t[x.s]}</span> : <span className="text-slate-300">0</span>}
+                      </td>
+                    ))}
+                    <td className="px-5 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <span className="h-2 w-24 rounded-full bg-slate-100 dark:bg-slate-700">
+                          <span className={`block h-2 rounded-full ${t.rate >= 80 ? 'bg-brand' : t.rate >= 60 ? 'bg-amber-500' : 'bg-flag'}`} style={{ width: `${t.rate}%` }} />
+                        </span>
+                        <span className="w-10 text-right font-semibold">{days.length ? `${t.rate}%` : '–'}</span>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+          <p className="px-5 py-3 text-xs text-slate-400">Attendance counts present and late. Excused days still count as class days.</p>
+        </section>
       )}
-    </section>
+    </div>
   )
 }

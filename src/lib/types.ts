@@ -54,6 +54,8 @@ export type Experiment = {
   manual_path: string | null
   manual_url?: string | null
   groups_choose_materials: boolean
+  archived?: boolean
+  close_after_date?: boolean
   created_at: string
 }
 
@@ -188,3 +190,8 @@ export const formatWhen = (iso: string) =>
 
 export const isOverdue = (r: { status: string; due_at?: string | null }) => r.status === 'released' && !!r.due_at && new Date(r.due_at).getTime() < Date.now()
 export const timeOf = (t: string) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+
+// Today in the Philippines, as YYYY-MM-DD.
+export const todayPH = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' })
+export const isClosed = (x: { lab_date: string | null; close_after_date?: boolean }) =>
+  !!x.close_after_date && !!x.lab_date && x.lab_date < todayPH()

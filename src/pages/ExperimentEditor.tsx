@@ -20,6 +20,8 @@ export default function ExperimentEditor() {
   const [description, setDescription] = useState('')
   const [notes, setNotes] = useState('')
   const [groupsChoose, setGroupsChoose] = useState(false)
+  const [closeAfter, setCloseAfter] = useState(false)
+  const [archived, setArchived] = useState(false)
   const [materials, setMaterials] = useState<Material[]>([{ item_name: '', quantity: 1 }])
   const [manualPath, setManualPath] = useState<string | null>(null)
   const [newPdf, setNewPdf] = useState<File | null>(null)
@@ -52,6 +54,8 @@ export default function ExperimentEditor() {
         setDescription(x.description)
         setNotes(x.notes)
         setGroupsChoose(x.groups_choose_materials)
+        setCloseAfter(!!x.close_after_date)
+        setArchived(!!x.archived)
         setManualPath(x.manual_path)
         setManualUrl(x.manual_url ?? '')
       }
@@ -79,6 +83,7 @@ export default function ExperimentEditor() {
         description: description.trim(),
         notes: notes.trim(),
         groups_choose_materials: groupsChoose,
+        close_after_date: closeAfter,
         manual_path: pdfPath,
         manual_url: url || null,
       }
@@ -110,8 +115,17 @@ export default function ExperimentEditor() {
     }
   }
 
+  async function toggleArchive() {
+    setBusy(true)
+    setError('')
+    const { error } = await supabase.from('experiments').update({ archived: !archived }).eq('id', expId)
+    setBusy(false)
+    if (error) return setError(error.message)
+    navigate(`/classes/${classId}`, { replace: true })
+  }
+
   async function remove() {
-    if (!expId || !confirm('Delete this experiment? Students will no longer see it.')) return
+    if (!expId || !confirm('Delete this experiment for good? If you only want to hide it, archive it instead.')) return
     setBusy(true)
     const { error } = await supabase.from('experiments').delete().eq('id', expId)
     if (error) {
@@ -147,6 +161,15 @@ export default function ExperimentEditor() {
             <input id="date" type="date" className={inputClass} value={labDate} onChange={(e) => setLabDate(e.target.value)} />
           </div>
         </div>
+        <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-700/50">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand" checked={closeAfter} onChange={(e) => setCloseAfter(e.target.checked)} />
+          <span>
+            <span className="font-semibold text-slate-700 dark:text-slate-100">Close requests after the lab date</span>
+            <span className="block text-slate-500">
+              Groups can't request materials once the date has passed. If the class has to redo it, move the date or turn this off.
+            </span>
+          </span>
+        </label>
         <div>
           <label className={label} htmlFor="desc">Description</label>
           <textarea id="desc" rows={4} className={inputClass} placeholder="What students will do and learn" value={description} onChange={(e) => setDescription(e.target.value)} />
@@ -258,9 +281,14 @@ export default function ExperimentEditor() {
       {error && <p className="text-sm text-flag">{error}</p>}
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
         {!isNew ? (
-          <button type="button" onClick={remove} disabled={busy} className="text-sm font-semibold text-slate-400 hover:text-flag">
-            Delete experiment
-          </button>
+          <div className="flex gap-5">
+            <button type="button" onClick={toggleArchive} disabled={busy} className="text-sm font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-white">
+              {archived ? 'Restore experiment' : 'Archive experiment'}
+            </button>
+            <button type="button" onClick={remove} disabled={busy} className="text-sm font-semibold text-slate-400 hover:text-flag">
+              Delete
+            </button>
+          </div>
         ) : (
           <span />
         )}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
-import { formatLabDate, type ClassRow, type Experiment } from '../lib/types'
+import { formatLabDate, isClosed, type ClassRow, type Experiment } from '../lib/types'
 import ManualCard from '../components/ManualCard'
 import { FlaskTile } from '../components/ClassCard'
 import GroupsCard from '../components/GroupsCard'
@@ -73,6 +73,11 @@ export default function ClassPage() {
     load()
   }, [load])
 
+  async function setExpArchived(expId: string, archived: boolean) {
+    await supabase.from('experiments').update({ archived }).eq('id', expId)
+    load()
+  }
+
   async function removeStudent(studentId: string) {
     await supabase.from('class_members').delete().eq('class_id', id).eq('student_id', studentId)
     load()
@@ -85,6 +90,8 @@ export default function ClassPage() {
     setTimeout(() => setCopied(false), 1500)
   }
 
+  const active = experiments.filter((x) => !x.archived)
+  const archivedExps = experiments.filter((x) => x.archived)
   const students = members.map((m) => ({
     id: m.student_id,
     full_name: m.profiles?.full_name ?? '',
@@ -128,6 +135,8 @@ export default function ClassPage() {
         </p>
       )}
 
+      {!isOwner && <Announcements classId={cls.id} canPost={false} />}
+
       {tabs.length > 0 && (
         <div className="inline-flex max-w-full overflow-x-auto rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
           {tabs.map((x) => (
@@ -146,23 +155,23 @@ export default function ClassPage() {
         </div>
       )}
 
-      {tab === 'attendance' && <AttendanceTab classId={cls.id} students={students} canEdit={isOwner} fileName={`${cls.subject_code} ${cls.section}`} />}
+      {tab === 'attendance' && <AttendanceTab classId={cls.id} students={students} labDates={active.map((x) => x.lab_date).filter((x): x is string => !!x)} canEdit={isOwner} fileName={`${cls.subject_code} ${cls.section}`} />}
       {tab === 'grades' && (
         <GradesTab
           classId={cls.id}
           scale={Number(cls.grade_scale ?? 100)}
-          experiments={experiments}
+          experiments={active}
           students={students}
           canEdit={isOwner}
           fileName={`${cls.subject_code} ${cls.section}`}
           onScale={load}
         />
       )}
-      {tab === 'record' && session && <MyRecord classId={cls.id} userId={session.user.id} scale={Number(cls.grade_scale ?? 100)} experiments={experiments} />}
+      {tab === 'record' && session && <MyRecord classId={cls.id} userId={session.user.id} scale={Number(cls.grade_scale ?? 100)} experiments={active} />}
 
       {tab === 'overview' && (
         <>
-          <Announcements classId={cls.id} canPost={isOwner && !cls.archived} />
+          {isOwner && <Announcements classId={cls.id} canPost={!cls.archived} />}
           {isOwner && !cls.archived && (
             <section className="flex flex-col gap-4 rounded-2xl bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between dark:bg-card-dark">
               <div>
@@ -196,26 +205,59 @@ export default function ClassPage() {
           <section>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-lg font-semibold text-slate-800 dark:text-white">
-                Experiments <span className="text-slate-400">({experiments.length})</span>
+                Experiments <span className="text-slate-400">({active.length})</span>
               </h2>
             </div>
             <div className="space-y-3">
-              {experiments.map((x, i) => (
-                <Link
-                  key={x.id}
-                  to={`/classes/${cls.id}/experiments/${x.id}`}
-                  className="flex items-center gap-4 rounded-2xl bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-card-dark"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-100 font-display font-bold text-link">{i + 1}</span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-display font-semibold text-slate-800 dark:text-white">{x.title}</p>
-                    <p className="text-sm text-slate-500">
-                      {formatLabDate(x.lab_date)} · {x.experiment_materials[0]?.count ?? 0} materials
-                    </p>
+              {active.map((x, i) => {
+                const closed = isClosed(x)
+                return (
+                  <div key={x.id} className="flex items-center gap-4 rounded-2xl bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-card-dark">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-100 font-display font-bold text-link">{i + 1}</span>
+                    <Link to={`/classes/${cls.id}/experiments/${x.id}`} className="min-w-0 flex-1">
+                      <p className="truncate font-display font-semibold text-slate-800 dark:text-white">{x.title}</p>
+                      <p className="text-sm text-slate-500">
+                        {formatLabDate(x.lab_date)} · {x.experiment_materials[0]?.count ?? 0} materials
+                        {closed && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500 dark:bg-slate-700">Requests closed</span>}
+                      </p>
+                    </Link>
+                    {isOwner ? (
+                      <div className="flex shrink-0 items-center gap-3 text-sm font-semibold">
+                        <Link to={`/classes/${cls.id}/experiments/${x.id}/edit`} className="text-link">
+                          Edit
+                        </Link>
+                        <button onClick={() => setExpArchived(x.id, true)} className="text-slate-400 hover:text-slate-600 dark:hover:text-white">
+                          Archive
+                        </button>
+                      </div>
+                    ) : (
+                      <Link
+                        to={`/classes/${cls.id}/experiments/${x.id}`}
+                        className="hidden rounded-full border-2 border-brand px-6 py-1.5 text-sm font-semibold text-brand sm:inline"
+                      >
+                        View
+                      </Link>
+                    )}
                   </div>
-                  <span className="hidden rounded-full border-2 border-brand px-6 py-1.5 text-sm font-semibold text-brand sm:inline">View</span>
-                </Link>
-              ))}
+                )
+              })}
+              {isOwner && archivedExps.length > 0 && (
+                <details className="rounded-2xl bg-white/60 p-4 dark:bg-card-dark/60">
+                  <summary className="cursor-pointer text-sm font-semibold text-slate-500">Archived ({archivedExps.length})</summary>
+                  <ul className="mt-2 divide-y divide-slate-100 dark:divide-slate-700">
+                    {archivedExps.map((x) => (
+                      <li key={x.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                        <Link to={`/classes/${cls.id}/experiments/${x.id}`} className="min-w-0 truncate hover:text-link">
+                          {x.title}
+                        </Link>
+                        <button onClick={() => setExpArchived(x.id, false)} className="shrink-0 font-semibold text-link">
+                          Restore
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               {isOwner && (
                 <Link
                   to={`/classes/${cls.id}/experiments/new`}
@@ -224,7 +266,7 @@ export default function ClassPage() {
                   + Add experiment
                 </Link>
               )}
-              {!isOwner && experiments.length === 0 && (
+              {!isOwner && active.length === 0 && (
                 <p className="rounded-2xl bg-white p-6 text-sm text-slate-400 shadow-sm dark:bg-card-dark">Your teacher has not added experiments yet.</p>
               )}
             </div>
