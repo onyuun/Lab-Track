@@ -41,8 +41,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await loadProfile(data.session)
       setLoading(false)
     })
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s)
+      // An old-style reset link signs the person in; send them to choose a new password.
+      if (event === 'PASSWORD_RECOVERY' && window.location.pathname !== '/reset-password')
+        window.location.replace('/reset-password')
       // Load outside the callback, as Supabase recommends, to avoid a deadlock.
       setTimeout(() => loadProfile(s), 0)
     })
