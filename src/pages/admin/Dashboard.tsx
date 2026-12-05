@@ -1,0 +1,136 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { supabase } from '../../lib/supabase'
+import { personName, STATUS_LABEL, type ClassRow, type Person, type RequestStatus, type Role } from '../../lib/types'
+
+type Data = {
+  people: (Person & { role: Role })[]
+  classes: (ClassRow & { class_members: { count: number }[] })[]
+  requests: { status: RequestStatus; created_at: string }[]
+  toReview: number
+  stockNotSet: number
+}
+
+const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
+const STAGES: RequestStatus[] = ['submitted', 'approved', 'released', 'returned', 'cleared', 'flagged', 'rejected', 'cancelled']
+
+function Stat({ label, value, to, tone = 'text-slate-800 dark:text-white' }: { label: string; value: number | string; to?: string; tone?: string }) {
+  const body = (
+    <>
+      <p className="text-sm text-slate-500">{label}</p>
+      <p className={`mt-1 font-display text-3xl font-bold ${tone}`}>{value}</p>
+    </>
+  )
+  return to ? (
+    <Link to={to} className={`${card} transition hover:shadow-md`}>
+      {body}
+    </Link>
+  ) : (
+    <div className={card}>{body}</div>
+  )
+}
+
+// The Admin's overview of the whole system.
+export default function Dashboard() {
+  const [d, setD] = useState<Data | null>(null)
+
+  useEffect(() => {
+    const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString()
+    Promise.all([
+      supabase.from('profiles').select('id, full_name, email, role'),
+      supabase.from('classes').select('*, class_members(count)').order('subject_code'),
+      supabase.from('material_requests').select('status, created_at').gte('created_at', weekAgo),
+      supabase.from('request_findings').select('id', { count: 'exact', head: true }).is('sent_at', null).is('dismissed_at', null),
+      supabase.from('inventory_items').select('id', { count: 'exact', head: true }).eq('total_qty', 0),
+    ]).then(([p, c, r, f, i]) =>
+      setD({
+        people: (p.data as Data['people']) ?? [],
+        classes: (c.data as Data['classes']) ?? [],
+        requests: (r.data as Data['requests']) ?? [],
+        toReview: f.count ?? 0,
+        stockNotSet: i.count ?? 0,
+      }),
+    )
+  }, [])
+
+  if (!d) return <div className="mx-auto h-40 max-w-6xl animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
+
+  const byRole = (r: Role) => d.people.filter((p) => p.role === r)
+  const teachers = byRole('faculty')
+  const byStage = STAGES.map((s) => ({ s, n: d.requests.filter((r) => r.status === s).length })).filter((x) => x.n > 0)
+  const max = Math.max(1, ...byStage.map((x) => x.n))
+  const outNow = d.requests.filter((r) => r.status === 'released').length
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div>
+        <h1 className="font-display text-2xl font-bold text-slate-800 dark:text-white">Dashboard</h1>
+        <p className="text-slate-500">Everything happening in LabTrack.</p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <Stat label="Classes" value={d.classes.length} to="/classes" />
+        <Stat label="Teachers" value={teachers.length} to="/admin/people?role=faculty" />
+        <Stat label="Students" value={byRole('student').length} to="/admin/people?role=student" />
+        <Stat label="NAS" value={byRole('nas').length} to="/admin/people?role=nas" />
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+        <Stat label="Reports to review" value={d.toReview} to="/admin/reports" tone={d.toReview ? 'text-flag' : undefined} />
+        <Stat label="Requests with items out" value={outNow} to="/desk" />
+        <Stat label="Inventory items without stock" value={d.stockNotSet} to="/inventory" tone={d.stockNotSet ? 'text-amber-600' : undefined} />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className={card}>
+          <h2 className="font-display font-semibold text-slate-800 dark:text-white">Requests this week</h2>
+          <p className="mb-4 text-sm text-slate-500">{d.requests.length} in the last 7 days</p>
+          {byStage.length === 0 ? (
+            <p className="text-sm text-slate-400">No requests this week.</p>
+          ) : (
+            <ul className="space-y-2">
+              {byStage.map(({ s, n }) => (
+                <li key={s} className="flex items-center gap-3 text-sm">
+                  <span className="w-32 shrink-0 text-slate-600 sm:w-40 dark:text-slate-300">{STATUS_LABEL[s]}</span>
+                  <span className="h-3 min-w-0 flex-1 rounded-full bg-slate-100 dark:bg-slate-700">
+                    <span className="block h-3 rounded-full bg-link/80" style={{ width: `${(n / max) * 100}%`, minWidth: '0.75rem' }} />
+                  </span>
+                  <span className="w-6 shrink-0 text-right font-semibold">{n}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className={card}>
+          <h2 className="mb-4 font-display font-semibold text-slate-800 dark:text-white">Teachers and their classes</h2>
+          {teachers.length === 0 ? (
+            <p className="text-sm text-slate-400">No teachers yet. Make someone a teacher under People.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+              {teachers.map((t) => {
+                const mine = d.classes.filter((c) => c.faculty_id === t.id)
+                return (
+                  <li key={t.id} className="py-3">
+                    <p className="font-medium">{personName(t)}</p>
+                    {mine.length === 0 ? (
+                      <p className="text-sm text-slate-400">No classes yet</p>
+                    ) : (
+                      <div className="mt-1 flex flex-wrap gap-2">
+                        {mine.map((c) => (
+                          <Link key={c.id} to={`/classes/${c.id}`} className="rounded-full bg-slate-100 px-3 py-1 text-xs hover:bg-slate-200 dark:bg-slate-700">
+                            {c.subject_code} {c.section} · {c.class_members[0]?.count ?? 0} students
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}

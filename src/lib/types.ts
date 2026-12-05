@@ -22,7 +22,9 @@ export type ClassRow = {
   faculty_id: string
   archived: boolean
   manual_path: string | null
+  department_id: number | null
   created_at: string
+  profiles?: { full_name: string; email: string } | null // the teacher, when joined
 }
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -54,6 +56,7 @@ export type Experiment = {
 export type Material = {
   id?: string
   experiment_id?: string
+  item_id?: string | null
   item_name: string
   quantity: number
   position?: number
@@ -149,7 +152,10 @@ export type Finding = {
   recorded_by: string
   settled: boolean
   report_id: string | null
+  item_id: string | null
   sent_at: string | null
+  dismissed_at: string | null
+  admin_note: string
   created_at: string
 }
 
@@ -157,7 +163,7 @@ export const peso = (n: number) => `₱${Number(n).toLocaleString(undefined, { m
 
 export const isStaff = (role?: Role) => role === 'nas' || role === 'admin'
 
-export type RequestItem = { id: string; request_id: string; item_name: string; quantity: number; is_extra: boolean; position: number }
+export type RequestItem = { id: string; request_id: string; item_id: string | null; item_name: string; quantity: number; is_extra: boolean; position: number }
 
 export type IssueReport = {
   id: string

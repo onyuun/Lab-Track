@@ -11,7 +11,8 @@ type Member = { student_id: string; joined_at: string; profiles: { full_name: st
 
 export default function ClassPage() {
   const { id = '' } = useParams()
-  const { session } = useAuth()
+  const { session, profile } = useAuth()
+  const overseer = profile?.role === 'admin' || profile?.role === 'nas'
   const [cls, setCls] = useState<ClassRow | null | undefined>(undefined)
   const [teacher, setTeacher] = useState<{ full_name: string; email: string } | null>(null)
   const [members, setMembers] = useState<Member[]>([])
@@ -102,6 +103,7 @@ export default function ClassPage() {
       <GroupsCard
         classId={cls.id}
         isOwner={isOwner}
+        readOnly={overseer && !isOwner}
         userId={session?.user.id ?? ''}
         students={members.map((m) => ({ id: m.student_id, full_name: m.profiles?.full_name ?? '', email: m.profiles?.email ?? '' }))}
         key={members.length}
@@ -146,7 +148,7 @@ export default function ClassPage() {
         </div>
       </section>
 
-      {isOwner && (
+      {(isOwner || profile?.role === 'admin') && (
         <section className="rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark">
           <h2 className="font-display text-lg font-semibold text-slate-800 dark:text-white">
             Students <span className="text-slate-400">({members.length})</span>
@@ -161,9 +163,11 @@ export default function ClassPage() {
                     <p className="truncate font-medium">{m.profiles?.full_name || '(no name yet)'}</p>
                     <p className="truncate text-sm text-slate-500">{m.profiles?.email}</p>
                   </div>
-                  <button onClick={() => removeStudent(m.student_id)} className="shrink-0 text-sm text-slate-400 hover:text-flag">
-                    Remove
-                  </button>
+                  {isOwner && (
+                    <button onClick={() => removeStudent(m.student_id)} className="shrink-0 text-sm text-slate-400 hover:text-flag">
+                      Remove
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

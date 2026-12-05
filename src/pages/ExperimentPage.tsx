@@ -10,7 +10,7 @@ const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
 
 export default function ExperimentPage() {
   const { id: classId = '', expId = '' } = useParams()
-  const { session } = useAuth()
+  const { session, profile } = useAuth()
   const [exp, setExp] = useState<Experiment | null | undefined>(undefined)
   const [materials, setMaterials] = useState<Material[]>([])
   const [isOwner, setIsOwner] = useState(false)
@@ -88,7 +88,7 @@ export default function ExperimentPage() {
             ))}
           </ul>
         )}
-        {!isOwner && session && (
+        {!isOwner && session && profile?.role === 'student' && (
           <div className="mt-5 border-t border-slate-100 pt-5 dark:border-slate-700">
             <h3 className="mb-3 font-semibold text-slate-700 dark:text-slate-200">Your group's requests</h3>
             <MyGroupRequests classId={classId} expId={expId} userId={session.user.id} />

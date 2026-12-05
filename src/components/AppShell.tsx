@@ -3,16 +3,25 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { ROLE_COLOR, ROLE_LABEL } from '../lib/types'
-import { BellIcon, ChargesIcon, ClassesIcon, DeskIcon, FlaskLogo, MoonIcon, RequestsIcon, SunIcon } from './Icons'
+import { BellIcon, BoxIcon, ChargesIcon, ClassesIcon, DashboardIcon, DeskIcon, PeopleIcon, FlaskLogo, MoonIcon, RequestsIcon, SunIcon } from './Icons'
 
 const studentNav = [
   { to: '/classes', label: 'Classes', icon: ClassesIcon },
   { to: '/requests', label: 'Requests', icon: RequestsIcon },
 ]
-const staffNav = [
+const nasNav = [
   { to: '/desk', label: 'Lab desk', icon: DeskIcon },
-  { to: '/charges', label: 'Charges', icon: ChargesIcon },
+  { to: '/inventory', label: 'Inventory', icon: BoxIcon },
+  { to: '/admin/reports', label: 'Reports', icon: ChargesIcon },
   { to: '/classes', label: 'Classes', icon: ClassesIcon },
+]
+const adminNav = [
+  { to: '/admin', label: 'Dashboard', icon: DashboardIcon },
+  { to: '/admin/people', label: 'People', icon: PeopleIcon },
+  { to: '/classes', label: 'Classes', icon: ClassesIcon },
+  { to: '/inventory', label: 'Inventory', icon: BoxIcon },
+  { to: '/admin/reports', label: 'Reports', icon: ChargesIcon },
+  { to: '/desk', label: 'Lab desk', icon: DeskIcon },
 ]
 
 function useDarkMode() {
@@ -30,7 +39,7 @@ export default function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false)
   const role = profile?.role ?? 'student'
   const email = session?.user.email ?? ''
-  const nav = role === 'nas' || role === 'admin' ? staffNav : studentNav
+  const nav = role === 'admin' ? adminNav : role === 'nas' ? nasNav : studentNav
 
   return (
     <div className="flex h-full flex-col">
@@ -77,6 +86,7 @@ export default function AppShell() {
           {nav.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
+              end={to === '/admin'}
               to={to}
               title={label}
               className={({ isActive }) =>
@@ -106,6 +116,7 @@ export default function AppShell() {
         {nav.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
+            end={to === '/admin'}
             to={to}
             className={({ isActive }) =>
               `flex flex-1 flex-col items-center justify-center gap-1 text-xs ${isActive ? 'text-link' : 'text-slate-400'}`

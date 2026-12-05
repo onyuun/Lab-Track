@@ -12,7 +12,7 @@ type Row = Finding & {
   } | null
 }
 
-// Accountability log: every missing or damaged item and who it's charged to.
+// Reports: what the NAS found on return. The Admin confirms (price, send to accounting) or dismisses.
 export default function Charges() {
   const { profile } = useAuth()
   const staff = isStaff(profile?.role)
@@ -22,7 +22,7 @@ export default function Charges() {
   const [error, setError] = useState('')
   const [rows, setRows] = useState<Row[] | null>(null)
   const [people, setPeople] = useState<Map<string, Person>>(new Map())
-  const [tab, setTab] = useState<'todo' | 'sent'>('todo')
+  const [tab, setTab] = useState<'todo' | 'sent' | 'dismissed'>('todo')
   const [query, setQuery] = useState('')
 
   const load = useCallback(async () => {
@@ -44,6 +44,17 @@ export default function Charges() {
     load()
   }, [load])
 
+  async function dismiss(id: string) {
+    const note = window.prompt('Why dismiss it? (optional, the group sees this)') // eslint-disable-line no-alert
+    if (note === null) return
+    setBusyId(id)
+    setError('')
+    const { error } = await supabase.rpc('admin_dismiss_finding', { p_finding: id, p_note: note })
+    setBusyId('')
+    if (error) setError(error.message)
+    else load()
+  }
+
   async function send(id: string) {
     setBusyId(id)
     setError('')
@@ -55,7 +66,8 @@ export default function Charges() {
 
   const q = query.trim().toLowerCase()
   const shown = (rows ?? []).filter((r) => {
-    if ((tab === 'sent') !== !!r.sent_at) return false
+    const state = r.sent_at ? 'sent' : r.dismissed_at ? 'dismissed' : 'todo'
+    if (state !== tab) return false
     if (!q) return true
     const p = people.get(r.charged_to)
     return [p?.full_name, p?.email, p?.id_number, r.item_name].some((x) => x?.toLowerCase().includes(q))
@@ -64,17 +76,19 @@ export default function Charges() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <h1 className="mb-1 font-display text-2xl font-bold text-slate-800 dark:text-white">Charges</h1>
+      <h1 className="mb-1 font-display text-2xl font-bold text-slate-800 dark:text-white">Reports</h1>
       <p className="mb-5 text-slate-500">
-        Missing or damaged items found by the NAS.{' '}
-        {admin ? "Set each price and send it to accounting for the leader's school account." : 'The admin sets the price and sends it to accounting.'}
+        Missing or damaged items the NAS found on return.{' '}
+        {admin
+          ? "Check each one. Confirm it with a price and send it to accounting for the leader's school account, or dismiss it."
+          : 'The admin reviews these and sends them to accounting.'}
       </p>
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="inline-flex self-start rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
-          {(['todo', 'sent'] as const).map((t) => (
+          {(['todo', 'sent', 'dismissed'] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)} className={`rounded-full px-5 py-1.5 text-sm font-semibold ${tab === t ? 'bg-brand text-white' : 'text-slate-500'}`}>
-              {t === 'todo' ? 'To send' : 'Sent to accounting'}
+              {t === 'todo' ? 'To review' : t === 'sent' ? 'Sent to accounting' : 'Dismissed'}
             </button>
           ))}
         </div>
@@ -93,7 +107,7 @@ export default function Charges() {
         <div className="h-24 animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
       ) : shown.length === 0 ? (
         <div className="rounded-2xl bg-white p-8 text-center text-slate-400 shadow-sm dark:bg-card-dark">
-          {tab === 'todo' ? 'Nothing waiting to be sent.' : 'Nothing sent to accounting yet.'}
+          {tab === 'todo' ? 'Nothing to review.' : tab === 'sent' ? 'Nothing sent to accounting yet.' : 'Nothing dismissed.'}
         </div>
       ) : (
         <>
@@ -131,8 +145,16 @@ export default function Charges() {
                         <p className="font-display text-lg font-bold">{peso(r.charge)}</p>
                         <p className="text-xs text-brand">Sent {formatWhen(r.sent_at)}</p>
                       </div>
+                    ) : r.dismissed_at ? (
+                      <div className="text-right text-xs text-slate-500">
+                        <p className="font-semibold">Dismissed {formatWhen(r.dismissed_at)}</p>
+                        {r.admin_note && <p>{r.admin_note}</p>}
+                      </div>
                     ) : admin ? (
                       <>
+                        <button onClick={() => dismiss(r.id)} disabled={busyId === r.id} className="text-sm font-semibold text-slate-400 hover:text-flag">
+                          Dismiss
+                        </button>
                         <input
                           type="number"
                           min={0}
@@ -153,7 +175,7 @@ export default function Charges() {
                         </button>
                       </>
                     ) : (
-                      <span className="text-sm text-amber-600">Waiting for admin</span>
+                      <span className="text-sm text-amber-600">Waiting for admin review</span>
                     )}
                   </div>
                 </div>

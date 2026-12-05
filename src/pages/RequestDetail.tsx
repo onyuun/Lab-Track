@@ -175,8 +175,13 @@ export default function RequestDetail() {
                       <p className="font-semibold">{peso(f.charge)}</p>
                       <p className="text-xs text-brand">Sent to accounting</p>
                     </>
+                  ) : f.dismissed_at ? (
+                    <>
+                      <p className="text-xs font-semibold text-slate-500">Dismissed by admin</p>
+                      {f.admin_note && <p className="text-xs text-slate-500">{f.admin_note}</p>}
+                    </>
                   ) : (
-                    <p className="text-xs text-amber-600">Waiting for admin</p>
+                    <p className="text-xs text-amber-600">Waiting for admin review</p>
                   )}
                 </div>
               </li>
@@ -225,7 +230,7 @@ export default function RequestDetail() {
                     report={r}
                     reporter={personName(people.get(r.reported_by))}
                     charge={findings.find((f) => f.report_id === r.id)?.charge}
-                    onOpen={staff && !r.resolution && ['approved', 'released', 'returned'].includes(req.status) ? () => setResolving(r) : undefined}
+                    onOpen={profile?.role === 'nas' && !r.resolution && ['approved', 'released', 'returned'].includes(req.status) ? () => setResolving(r) : undefined}
                   />
                 </li>
               ))}
@@ -234,7 +239,7 @@ export default function RequestDetail() {
         </section>
       )}
 
-      {staff && (
+      {profile?.role === 'nas' && (
         <NasPanel req={req} leader={people.get(req.requested_by)} items={items} reports={reports} onDone={load} />
       )}
 
