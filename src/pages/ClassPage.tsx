@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { formatLabDate, type ClassRow, type Experiment } from '../lib/types'
 import ManualCard from '../components/ManualCard'
 import { FlaskTile } from '../components/ClassCard'
+import GroupsCard from '../components/GroupsCard'
 
 type Member = { student_id: string; joined_at: string; profiles: { full_name: string; email: string } | null }
 
@@ -97,6 +98,14 @@ export default function ClassPage() {
           </button>
         </section>
       )}
+
+      <GroupsCard
+        classId={cls.id}
+        isOwner={isOwner}
+        userId={session?.user.id ?? ''}
+        students={members.map((m) => ({ id: m.student_id, full_name: m.profiles?.full_name ?? '', email: m.profiles?.email ?? '' }))}
+        key={members.length}
+      />
 
       <ManualCard cls={cls} isOwner={isOwner} onChange={load} />
 

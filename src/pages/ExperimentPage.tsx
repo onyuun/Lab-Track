@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { openPdf } from '../lib/manuals'
+import MyGroupRequests from '../components/requests/MyGroupRequests'
 import { formatLabDate, type Experiment, type Material } from '../lib/types'
 
 const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
@@ -87,9 +88,10 @@ export default function ExperimentPage() {
             ))}
           </ul>
         )}
-        {!isOwner && (
-          <div className="mt-5 rounded-xl bg-sky-50 p-4 text-sm text-slate-600 dark:bg-slate-700 dark:text-slate-200">
-            At the start of the lab, your group leader will request these items here. Requesting materials comes in the next update.
+        {!isOwner && session && (
+          <div className="mt-5 border-t border-slate-100 pt-5 dark:border-slate-700">
+            <h3 className="mb-3 font-semibold text-slate-700 dark:text-slate-200">Your group's requests</h3>
+            <MyGroupRequests classId={classId} expId={expId} userId={session.user.id} />
           </div>
         )}
       </section>
