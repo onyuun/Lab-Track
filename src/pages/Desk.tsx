@@ -1,0 +1,118 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
+import StatusPill from '../components/requests/StatusPill'
+import { formatWhen, personName, type MaterialRequest, type Person, type RequestStatus } from '../lib/types'
+
+type Row = MaterialRequest & {
+  experiments: { title: string } | null
+  groups: { name: string } | null
+  classes: { subject_code: string; section: string } | null
+  request_items: { count: number }[]
+  issue_reports: { count: number }[]
+}
+
+const TABS: { key: string; label: string; statuses: RequestStatus[]; empty: string }[] = [
+  { key: 'new', label: 'New', statuses: ['submitted'], empty: 'No new requests. They show up here as soon as a leader sends one.' },
+  { key: 'ready', label: 'To hand out', statuses: ['approved'], empty: 'Nothing waiting at the counter.' },
+  { key: 'out', label: 'Out now', statuses: ['released'], empty: 'No items are out with groups.' },
+  { key: 'check', label: 'To check', statuses: ['returned'], empty: 'No returns waiting to be checked.' },
+  { key: 'done', label: 'Done', statuses: ['cleared', 'flagged', 'rejected', 'cancelled'], empty: 'Nothing finished yet.' },
+]
+
+// The NAS on duty works through requests stage by stage.
+export default function Desk() {
+  const [rows, setRows] = useState<Row[] | null>(null)
+  const [people, setPeople] = useState<Map<string, Person>>(new Map())
+  const [tab, setTab] = useState('new')
+
+  const load = useCallback(async () => {
+    const { data } = await supabase
+      .from('material_requests')
+      .select('*, experiments(title), groups(name), classes(subject_code, section), request_items(count), issue_reports(count)')
+      .order('created_at', { ascending: true })
+      .limit(300)
+    const list = (data as Row[]) ?? []
+    setRows(list)
+    const ids = [...new Set(list.map((r) => r.requested_by))]
+    if (ids.length) {
+      const { data: p } = await supabase.from('profiles').select('id, full_name, email, id_number').in('id', ids)
+      setPeople(new Map(((p as Person[]) ?? []).map((x) => [x.id, x])))
+    }
+  }, [])
+
+  useEffect(() => {
+    load()
+    const t = setInterval(load, 15000) // keep the queue fresh while the NAS is on duty
+    return () => clearInterval(t)
+  }, [load])
+
+  const current = TABS.find((t) => t.key === tab)!
+  const count = (t: (typeof TABS)[number]) => (rows ?? []).filter((r) => t.statuses.includes(r.status)).length
+  const shown = (rows ?? []).filter((r) => current.statuses.includes(r.status))
+  if (tab === 'done') shown.reverse()
+
+  return (
+    <div className="mx-auto max-w-5xl">
+      <h1 className="mb-1 font-display text-2xl font-bold text-slate-800 dark:text-white">Lab desk</h1>
+      <p className="mb-5 text-slate-500">Requests from every class. This page refreshes by itself.</p>
+
+      <div className="-mx-4 mb-4 overflow-x-auto px-4">
+        <div className="inline-flex gap-1 rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
+          {TABS.map((t) => {
+            const n = count(t)
+            return (
+              <button
+                key={t.key}
+                onClick={() => setTab(t.key)}
+                className={`flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold ${tab === t.key ? 'bg-brand text-white' : 'text-slate-500'}`}
+              >
+                {t.label}
+                {t.key !== 'done' && n > 0 && (
+                  <span className={`rounded-full px-2 text-xs ${tab === t.key ? 'bg-white/25' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'}`}>{n}</span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {rows === null ? (
+        <div className="h-24 animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
+      ) : shown.length === 0 ? (
+        <div className="rounded-2xl bg-white p-8 text-center text-slate-400 shadow-sm dark:bg-card-dark">{current.empty}</div>
+      ) : (
+        <div className="space-y-3">
+          {shown.map((r) => {
+            const leader = people.get(r.requested_by)
+            const reports = r.issue_reports[0]?.count ?? 0
+            return (
+              <Link key={r.id} to={`/requests/${r.id}`} className="block rounded-2xl bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-card-dark">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-display font-semibold text-slate-800 dark:text-white">
+                      {r.classes?.subject_code} {r.classes?.section} · {r.groups?.name}
+                    </p>
+                    <p className="truncate text-sm text-slate-500">{r.experiments?.title}</p>
+                  </div>
+                  <StatusPill status={r.status} />
+                </div>
+                <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-600 dark:text-slate-300">
+                  <span>
+                    Leader: <b>{personName(leader)}</b>
+                    {leader?.id_number && <span className="text-slate-500"> ({leader.id_number})</span>}
+                  </span>
+                  <span>{r.request_items[0]?.count ?? 0} items</span>
+                  <span>Sent {formatWhen(r.created_at)}</span>
+                  {r.status === 'released' && r.id_held && <span className="font-semibold text-violet-700 dark:text-violet-300">Holding ID {r.id_held}</span>}
+                  {reports > 0 && <span className="font-semibold text-flag">{reports} problem{reports > 1 ? 's' : ''} reported</span>}
+                  {r.note && <span className="text-amber-700 dark:text-amber-300">Has a note</span>}
+                </div>
+              </Link>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}

@@ -66,7 +66,7 @@ export function formatLabDate(d: string | null) {
   return new Date(y, m - 1, day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
 }
 
-export type Person = { id: string; full_name: string; email: string }
+export type Person = { id: string; full_name: string; email: string; id_number?: string }
 
 export const personName = (p?: Pick<Person, 'full_name' | 'email'> | null) =>
   p ? p.full_name || p.email.split('@')[0] : 'Unknown'
@@ -127,9 +127,33 @@ export type MaterialRequest = {
   status: RequestStatus
   note: string
   staff_note: string
+  id_held: string | null
+  id_returned: boolean
+  approved_at: string | null
+  released_at: string | null
+  returned_at: string | null
+  checked_at: string | null
   created_at: string
   updated_at: string
 }
+
+export type Finding = {
+  id: string
+  request_id: string
+  item_name: string
+  problem: 'missing' | 'damaged'
+  quantity: number
+  charge: number
+  note: string
+  charged_to: string
+  recorded_by: string
+  settled: boolean
+  created_at: string
+}
+
+export const peso = (n: number) => `₱${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+export const isStaff = (role?: Role) => role === 'nas' || role === 'admin'
 
 export type RequestItem = { id: string; request_id: string; item_name: string; quantity: number; is_extra: boolean; position: number }
 

@@ -1,10 +1,12 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { useAuth } from './auth/AuthProvider'
+import { isStaff } from './lib/types'
+import Desk from './pages/Desk'
+import Charges from './pages/Charges'
 import AppShell from './components/AppShell'
 import SignIn from './pages/SignIn'
 import SignUp from './pages/SignUp'
-import ResetPassword from './pages/ResetPassword'
 import Classes from './pages/Classes'
 import ClassPage from './pages/ClassPage'
 import Requests from './pages/Requests'
@@ -12,6 +14,13 @@ import ExperimentEditor from './pages/ExperimentEditor'
 import ExperimentPage from './pages/ExperimentPage'
 import RequestForm from './pages/RequestForm'
 import RequestDetail from './pages/RequestDetail'
+
+// Lab staff start at the desk; everyone else at their classes.
+function Home() {
+  const { profile } = useAuth()
+  if (!profile) return <p className="p-8 text-center text-slate-400">Loading…</p>
+  return <Navigate to={isStaff(profile.role) ? '/desk' : '/classes'} replace />
+}
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth()
@@ -25,7 +34,6 @@ export default function App() {
     <Routes>
       <Route path="/sign-in" element={<SignIn />} />
       <Route path="/sign-up" element={<SignUp />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
       <Route
         element={
           <RequireAuth>
@@ -33,6 +41,9 @@ export default function App() {
           </RequireAuth>
         }
       >
+        <Route path="/" element={<Home />} />
+        <Route path="/desk" element={<Desk />} />
+        <Route path="/charges" element={<Charges />} />
         <Route path="/classes" element={<Classes />} />
         <Route path="/classes/:id" element={<ClassPage />} />
         <Route path="/classes/:id/experiments/new" element={<ExperimentEditor />} />
@@ -42,7 +53,7 @@ export default function App() {
         <Route path="/requests" element={<Requests />} />
         <Route path="/requests/:requestId" element={<RequestDetail />} />
       </Route>
-      <Route path="*" element={<Navigate to="/classes" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }

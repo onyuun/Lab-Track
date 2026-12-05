@@ -1,13 +1,18 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { ROLE_COLOR, ROLE_LABEL } from '../lib/types'
-import { BellIcon, ClassesIcon, FlaskLogo, MoonIcon, RequestsIcon, SunIcon } from './Icons'
+import { BellIcon, ChargesIcon, ClassesIcon, DeskIcon, FlaskLogo, MoonIcon, RequestsIcon, SunIcon } from './Icons'
 
-const nav = [
+const studentNav = [
   { to: '/classes', label: 'Classes', icon: ClassesIcon },
   { to: '/requests', label: 'Requests', icon: RequestsIcon },
+]
+const staffNav = [
+  { to: '/desk', label: 'Lab desk', icon: DeskIcon },
+  { to: '/charges', label: 'Charges', icon: ChargesIcon },
+  { to: '/classes', label: 'Classes', icon: ClassesIcon },
 ]
 
 function useDarkMode() {
@@ -25,6 +30,7 @@ export default function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false)
   const role = profile?.role ?? 'student'
   const email = session?.user.email ?? ''
+  const nav = role === 'nas' || role === 'admin' ? staffNav : studentNav
 
   return (
     <div className="flex h-full flex-col">
@@ -53,12 +59,6 @@ export default function AppShell() {
               <div className="absolute right-0 z-10 mt-2 w-56 rounded-xl bg-white p-2 shadow-lg dark:bg-card-dark">
                 {profile?.full_name && <p className="truncate px-3 pt-2 text-sm font-semibold">{profile.full_name}</p>}
                 <p className="truncate px-3 pb-2 text-sm text-slate-500">{email}</p>
-                <Link
-                  to="/reset-password"
-                  className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700"
-                >
-                  Change password
-                </Link>
                 <button
                   onClick={() => supabase.auth.signOut()}
                   className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700"

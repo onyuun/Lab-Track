@@ -49,7 +49,7 @@ export default function SignUp() {
   }, [cooldown])
 
   // Someone already signed in (or who clicked the email link) skips sign-up.
-  if (session && step < 4) return <Navigate to="/classes" replace />
+  if (session && step < 4) return <Navigate to="/" replace />
 
   const cleanEmail = email.trim().toLowerCase()
   const emailOk = isCitEmail(cleanEmail)
