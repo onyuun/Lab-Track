@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import Avatar from './Avatar'
 import Backdrop from './Backdrop'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
@@ -60,17 +61,20 @@ export default function AppShell() {
           </button>
           <NotificationBell userId={session?.user.id ?? ''} />
           <div className="relative">
-            <button
-              onClick={() => setMenuOpen(!menuOpen)}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 font-semibold text-slate-600 uppercase dark:bg-slate-600 dark:text-white"
-              aria-label="Account menu"
-            >
-              {email.charAt(0)}
+            <button onClick={() => setMenuOpen(!menuOpen)} className="flex rounded-full" aria-label="Account menu">
+              <Avatar url={profile?.avatar_url} name={profile?.full_name || email} />
             </button>
             {menuOpen && (
               <div className="absolute right-0 z-10 mt-2 w-56 rounded-xl bg-white p-2 shadow-lg dark:bg-card-dark">
                 {profile?.full_name && <p className="truncate px-3 pt-2 text-sm font-semibold">{profile.full_name}</p>}
                 <p className="truncate px-3 pb-2 text-sm text-slate-500">{email}</p>
+                <Link
+                  to="/profile"
+                  onClick={() => setMenuOpen(false)}
+                  className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700"
+                >
+                  My profile
+                </Link>
                 <button
                   onClick={() => supabase.auth.signOut()}
                   className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700"

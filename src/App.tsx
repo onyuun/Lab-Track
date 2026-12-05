@@ -12,6 +12,7 @@ import Audit from './pages/admin/Audit'
 import AppShell from './components/AppShell'
 import SignIn from './pages/SignIn'
 import Landing from './pages/Landing'
+import Profile from './pages/Profile'
 import SignUp from './pages/SignUp'
 import Classes from './pages/Classes'
 import ClassPage from './pages/ClassPage'
@@ -59,6 +60,7 @@ export default function App() {
           </RequireAuth>
         }
       >
+        <Route path="/profile" element={<Profile />} />
         <Route path="/desk" element={<Desk />} />
         <Route path="/charges" element={<Navigate to="/admin/reports" replace />} />
         <Route path="/admin" element={<Dashboard />} />
