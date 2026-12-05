@@ -23,7 +23,10 @@ const OBJECTIVE_SECTION = /^objectives?/i
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim()
 const titleCase = (s: string) =>
   (s.match(/[A-Z]/g)?.length ?? 0) > 0.75 * (s.match(/[a-zA-Z]/g)?.length ?? 1)
-    ? s.toLowerCase().replace(/(^|[\s(&/-])([a-z])/g, (_, p, c) => p + c.toUpperCase()).replace(/\b(Ic|Ttl|Cmos|Clc|Sop|Pos|Led|Bcd|Nand|Nor|Xor|Xnor|Dc|Ac)\b/g, (m) => m.toUpperCase())
+    ? s
+        .toLowerCase()
+        .replace(/(^|[\s(&/-])([a-z])/g, (_, p, c) => p + c.toUpperCase())
+        .replace(/\b(Ic|Ttl|Cmos|Clc|Sop|Pos|Led|Bcd|Nand|Nor|Xor|Xnor|Dc|Ac)\b/g, (m) => m.toUpperCase())
         .replace(/\bIcs\b/g, 'ICs')
         .replace(/(?!^)\b(And|Or|Of|The|In|For|To|With|On|A|An)\b/g, (m) => m.toLowerCase())
     : s
@@ -181,50 +184,4 @@ export function matchAll(drafts: DraftExperiment[], inventory: InventoryRef[]): 
       return hit ? { ...m, item_id: hit.id, item_name: hit.name } : m
     }),
   }))
-}
-
-// ---- "Paste from AI": the prompt and reading the answer back ----
-
-export const AI_PROMPT = `Read the attached lab manual and list every experiment in it.
-Answer with JSON only (no other text), in exactly this shape:
-{"experiments":[{"title":"Experiment 1: Title","objectives":"short summary of the objectives","materials":[{"name":"7404 IC","quantity":1}],"groups_choose_materials":false}]}
-Rules:
-- One entry per experiment, in order.
-- "materials" = what ONE group needs to borrow from the lab (equipment, ICs, components, wires). Leave out paper, pens and the manual.
-- If the manual says materials depend on the group's design, set "groups_choose_materials" to true and list only the fixed items.
-- Use whole numbers for quantity (1 if not stated).`
-
-/** Reads what a chatbot answered. Accepts the JSON alone or inside a ```json block. */
-export function parseAiAnswer(text: string): DraftExperiment[] {
-  const start = text.indexOf('{')
-  const end = text.lastIndexOf('}')
-  if (start < 0 || end <= start) throw new Error('No JSON found. Copy the whole answer from the chatbot.')
-  let data: unknown
-  try {
-    data = JSON.parse(text.slice(start, end + 1))
-  } catch {
-    throw new Error('The answer isn’t valid JSON. Ask the chatbot to "answer with JSON only" and paste again.')
-  }
-  const list = (data as { experiments?: unknown }).experiments
-  if (!Array.isArray(list) || !list.length) throw new Error('The answer has no "experiments" list.')
-  return list.slice(0, 60).map((raw, i) => {
-    const e = raw as Record<string, unknown>
-    const mats = Array.isArray(e.materials) ? (e.materials as Record<string, unknown>[]) : []
-    return {
-      key: `ai-${i}`,
-      number: i + 1,
-      title: clean(String(e.title ?? `Experiment ${i + 1}`)).slice(0, 120),
-      description: e.objectives ? `Objectives:\n${clean(String(e.objectives))}`.slice(0, 1500) : '',
-      materials: mats
-        .map((m) => ({
-          item_name: clean(String(m.name ?? m.item_name ?? '')).slice(0, 80),
-          quantity: Math.min(Math.max(Math.round(Number(m.quantity) || 1), 1), 100),
-          item_id: null,
-        }))
-        .filter((m) => m.item_name)
-        .slice(0, 40),
-      groups_choose_materials: e.groups_choose_materials === true,
-      pages: '',
-    }
-  })
 }
