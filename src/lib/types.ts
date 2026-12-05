@@ -47,6 +47,7 @@ export type Experiment = {
   notes: string
   lab_date: string | null
   manual_path: string | null
+  groups_choose_materials: boolean
   created_at: string
 }
 
