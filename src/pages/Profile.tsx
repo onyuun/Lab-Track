@@ -27,6 +27,8 @@ export default function Profile() {
   const [first, setFirst] = useState(profile?.first_name ?? '')
   const [last, setLast] = useState(profile?.last_name ?? '')
   const [program, setProgram] = useState<Program | null>(null)
+  const [idNum, setIdNum] = useState(profile?.id_number ?? '')
+  const [locked, setLocked] = useState(false)
   const [depts, setDepts] = useState<Department[]>([])
   const [busy, setBusy] = useState(false)
   const [photoBusy, setPhotoBusy] = useState(false)
@@ -36,6 +38,8 @@ export default function Profile() {
   useEffect(() => {
     setFirst(profile?.first_name ?? '')
     setLast(profile?.last_name ?? '')
+    setIdNum(profile?.id_number ?? '')
+    if (profile) supabase.rpc('id_number_locked', { p_user: profile.id }).then(({ data }) => setLocked(data === true))
     if (profile?.program_id)
       supabase
         .from('programs')
@@ -58,7 +62,9 @@ export default function Profile() {
     setBusy(true)
     setError('')
     setMsg('')
-    const { error } = await supabase.from('profiles').update({ first_name: first.trim(), last_name: last.trim(), program_id: program?.id ?? null }).eq('id', uid)
+    const changes: Record<string, unknown> = { first_name: first.trim(), last_name: last.trim(), program_id: program?.id ?? null }
+    if (!locked && idNum.trim() !== (profile?.id_number ?? '')) changes.id_number = idNum.trim()
+    const { error } = await supabase.from('profiles').update(changes).eq('id', uid)
     setBusy(false)
     if (error) return setError(error.message)
     setMsg('Saved.')
@@ -152,21 +158,34 @@ export default function Profile() {
             <ProgramPicker value={program} onChange={setProgram} />
           </div>
         )}
-        <dl className="grid gap-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-3 dark:bg-slate-700/40">
+        <div>
+          <label className={label} htmlFor="idnum">
+            School ID number
+          </label>
+          {locked ? (
+            <p className="rounded-lg bg-slate-100 px-4 py-3 font-semibold dark:bg-slate-700">
+              {profile.id_number || '–'} <span className="ml-1 text-xs font-normal text-slate-500">🔒 Locked</span>
+            </p>
+          ) : (
+            <input id="idnum" className={inputClass} value={idNum} onChange={(e) => setIdNum(e.target.value)} placeholder="24-1234-567" maxLength={20} />
+          )}
+          <p className="mt-1 text-xs text-slate-400">
+            {locked
+              ? 'The lab has already used this ID for borrowing, so only the lab admin can change it now.'
+              : 'The NAS checks this against your school ID card when you borrow items. Fix it now if it\'s wrong: it locks after your first borrow.'}
+          </p>
+        </div>
+        <dl className="grid gap-3 rounded-xl bg-slate-50 p-4 text-sm sm:grid-cols-2 dark:bg-slate-700/40">
           <div>
             <dt className="text-slate-500">Role</dt>
             <dd className="font-semibold">{ROLE_LABEL[profile.role]}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">ID number</dt>
-            <dd className="font-semibold">{profile.id_number || '–'}</dd>
           </div>
           <div>
             <dt className="text-slate-500">Lab</dt>
             <dd className="font-semibold">{lab ? (LAB_NAME[lab.code] ?? lab.name) : '–'}</dd>
           </div>
         </dl>
-        <p className="text-xs text-slate-400">Your role, ID number and lab are set by the lab admin. Ask them if something is wrong.</p>
+        <p className="text-xs text-slate-400">Your role and lab are set by the lab admin.</p>
         {error && <p className="text-sm text-flag">{error}</p>}
         <div className="flex items-center justify-end gap-3">
           {msg && <span className="text-sm font-semibold text-brand">{msg}</span>}

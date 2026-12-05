@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 // One-question dialog in the style of the Join Class popup.
 export default function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-20 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
+  // Rendered on <body> so page animations (which use transforms) can't trap it under the header.
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
       <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-white shadow-xl sm:rounded-2xl dark:bg-card-dark">
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 dark:border-slate-600">
           <span className="font-semibold text-link">{title}</span>
@@ -17,7 +19,8 @@ export default function Modal({ title, onClose, children }: { title: string; onC
         </div>
         <div className="px-6 py-8 md:px-10">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

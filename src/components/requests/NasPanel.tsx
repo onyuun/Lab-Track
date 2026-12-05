@@ -117,6 +117,9 @@ export default function NasPanel({
               ' (no ID number on their account, so check the name)'
             )}
             .
+            <span className="mt-1 block text-xs text-slate-500">
+              If the number on the card is different, ask them to fix it in My profile before you release.
+            </span>
           </span>
         </label>
         {items.some((i) => i.item_id && equipment.has(i.item_id)) && (

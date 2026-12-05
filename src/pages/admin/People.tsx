@@ -5,13 +5,11 @@ import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
 import { LAB_NAME, loadDepartments, type Department } from '../../lib/inventory'
+import EditPersonDialog, { type EditablePerson } from '../../components/admin/EditPersonDialog'
+import Avatar from '../../components/Avatar'
 import { personName, ROLE_COLOR, ROLE_LABEL, type Role } from '../../lib/types'
 
-type Row = {
-  id: string
-  email: string
-  full_name: string
-  id_number: string
+type Row = EditablePerson & {
   role: Role
   department_id: number | null
   programs: { name: string } | null
@@ -37,6 +35,7 @@ export default function People() {
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState('')
+  const [editing, setEditing] = useState<Row | null>(null)
 
   const [page, setPage] = useState(0)
   const [total, setTotal] = useState(0)
@@ -47,7 +46,7 @@ export default function People() {
   const load = useCallback(async () => {
     let q = supabase
       .from('profiles')
-      .select('id, email, full_name, id_number, role, department_id, programs(name)', { count: 'exact' })
+      .select('id, email, first_name, last_name, full_name, id_number, program_id, avatar_url, role, department_id, programs(name)', { count: 'exact' })
       .eq('email_verified', true)
     if (filter !== 'all') q = q.eq('role', filter)
     if (term) q = q.or(`full_name.ilike.*${term}*,email.ilike.*${term}*,id_number.ilike.*${term}*`)
@@ -94,7 +93,7 @@ export default function People() {
   return (
     <div className="mx-auto max-w-5xl">
       <h1 className="font-display text-2xl font-bold text-slate-800 dark:text-white">People</h1>
-      <p className="mb-5 text-slate-500">Everyone signs up as a student. Make teachers, NAS and admins here.</p>
+      <p className="mb-5 text-slate-500">Everyone signs up as a student. Make teachers, NAS and admins here, and fix anyone's name, ID number or program with Edit.</p>
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="-mx-4 overflow-x-auto px-4">
@@ -129,6 +128,7 @@ export default function People() {
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm dark:divide-slate-700 dark:bg-card-dark">
           {shown.map((p) => (
             <li key={p.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+              <Avatar url={p.avatar_url} name={p.full_name || p.email} className="hidden h-10 w-10 shrink-0 sm:flex" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">
                   {personName(p)}
@@ -141,7 +141,13 @@ export default function People() {
                   {p.programs?.name && ` · ${p.programs.name}`}
                 </p>
               </div>
-              <div className="flex shrink-0 gap-2">
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <button
+                  onClick={() => setEditing(p)}
+                  className="rounded-lg bg-brand-soft px-3 py-2 text-sm font-semibold text-brand-dark hover:bg-brand-pastel/60 dark:bg-slate-700 dark:text-brand-pastel"
+                >
+                  Edit
+                </button>
                 <select
                   className="rounded-lg bg-slate-100 px-3 py-2 text-sm dark:bg-slate-700"
                   value={p.role}
@@ -177,6 +183,7 @@ export default function People() {
         </ul>
       )}
       <Pager page={page} total={total} onPage={setPage} />
+      {editing && <EditPersonDialog person={editing} onClose={() => setEditing(null)} onSaved={load} />}
     </div>
   )
 }
