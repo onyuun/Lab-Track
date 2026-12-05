@@ -17,6 +17,7 @@ import SignUp from './pages/SignUp'
 import Classes from './pages/Classes'
 import ClassPage from './pages/ClassPage'
 import Requests from './pages/Requests'
+import ImportExperiments from './pages/ImportExperiments'
 import ExperimentEditor from './pages/ExperimentEditor'
 import ExperimentPage from './pages/ExperimentPage'
 import RequestForm from './pages/RequestForm'
@@ -73,6 +74,7 @@ export default function App() {
         <Route path="/classes" element={<Classes />} />
         <Route path="/classes/:id" element={<ClassPage />} />
         <Route path="/classes/:id/experiments/new" element={<ExperimentEditor />} />
+        <Route path="/classes/:id/import" element={<ImportExperiments />} />
         <Route path="/classes/:id/experiments/:expId" element={<ExperimentPage />} />
         <Route path="/classes/:id/experiments/:expId/edit" element={<ExperimentEditor />} />
         <Route path="/classes/:id/experiments/:expId/request" element={<RequestForm />} />
