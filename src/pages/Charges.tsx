@@ -16,9 +16,13 @@ type Row = Finding & {
 export default function Charges() {
   const { profile } = useAuth()
   const staff = isStaff(profile?.role)
+  const admin = profile?.role === 'admin'
+  const [prices, setPrices] = useState<Record<string, string>>({})
+  const [busyId, setBusyId] = useState('')
+  const [error, setError] = useState('')
   const [rows, setRows] = useState<Row[] | null>(null)
   const [people, setPeople] = useState<Map<string, Person>>(new Map())
-  const [tab, setTab] = useState<'unpaid' | 'settled'>('unpaid')
+  const [tab, setTab] = useState<'todo' | 'sent'>('todo')
   const [query, setQuery] = useState('')
 
   const load = useCallback(async () => {
@@ -40,14 +44,18 @@ export default function Charges() {
     load()
   }, [load])
 
-  async function setSettled(id: string, settled: boolean) {
-    await supabase.from('request_findings').update({ settled }).eq('id', id)
-    load()
+  async function send(id: string) {
+    setBusyId(id)
+    setError('')
+    const { error } = await supabase.rpc('admin_send_to_accounting', { p_finding: id, p_amount: Number(prices[id]) })
+    setBusyId('')
+    if (error) setError(error.message)
+    else load()
   }
 
   const q = query.trim().toLowerCase()
   const shown = (rows ?? []).filter((r) => {
-    if ((tab === 'settled') !== r.settled) return false
+    if ((tab === 'sent') !== !!r.sent_at) return false
     if (!q) return true
     const p = people.get(r.charged_to)
     return [p?.full_name, p?.email, p?.id_number, r.item_name].some((x) => x?.toLowerCase().includes(q))
@@ -57,13 +65,16 @@ export default function Charges() {
   return (
     <div className="mx-auto max-w-5xl">
       <h1 className="mb-1 font-display text-2xl font-bold text-slate-800 dark:text-white">Charges</h1>
-      <p className="mb-5 text-slate-500">Missing or damaged items, charged to the group leader's school account.</p>
+      <p className="mb-5 text-slate-500">
+        Missing or damaged items found by the NAS.{' '}
+        {admin ? "Set each price and send it to accounting for the leader's school account." : 'The admin sets the price and sends it to accounting.'}
+      </p>
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="inline-flex self-start rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
-          {(['unpaid', 'settled'] as const).map((t) => (
+          {(['todo', 'sent'] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)} className={`rounded-full px-5 py-1.5 text-sm font-semibold ${tab === t ? 'bg-brand text-white' : 'text-slate-500'}`}>
-              {t === 'unpaid' ? 'Unpaid' : 'Settled'}
+              {t === 'todo' ? 'To send' : 'Sent to accounting'}
             </button>
           ))}
         </div>
@@ -77,16 +88,23 @@ export default function Charges() {
         )}
       </div>
 
+      {error && <p className="mb-3 text-sm text-flag">{error}</p>}
       {rows === null ? (
         <div className="h-24 animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
       ) : shown.length === 0 ? (
         <div className="rounded-2xl bg-white p-8 text-center text-slate-400 shadow-sm dark:bg-card-dark">
-          {tab === 'unpaid' ? 'No unpaid charges.' : 'No settled charges yet.'}
+          {tab === 'todo' ? 'Nothing waiting to be sent.' : 'Nothing sent to accounting yet.'}
         </div>
       ) : (
         <>
           <p className="mb-2 text-sm text-slate-500">
-            {shown.length} item{shown.length > 1 ? 's' : ''} · total <b>{peso(total)}</b>
+            {shown.length} item{shown.length > 1 ? 's' : ''}
+            {tab === 'sent' && (
+              <>
+                {' '}
+                · total <b>{peso(total)}</b>
+              </>
+            )}
           </p>
           <div className="space-y-3">
             {shown.map((r) => {
@@ -107,15 +125,35 @@ export default function Charges() {
                       {m?.classes?.subject_code} {m?.classes?.section} · {m?.groups?.name} · {m?.experiments?.title} · {formatWhen(r.created_at)}
                     </Link>
                   </div>
-                  <div className="flex shrink-0 items-center gap-4">
-                    <span className="font-display text-lg font-bold">{peso(r.charge)}</span>
-                    {staff && (
-                      <button
-                        onClick={() => setSettled(r.id, !r.settled)}
-                        className={`rounded-full border-2 px-4 py-1.5 text-sm font-semibold ${r.settled ? 'border-slate-300 text-slate-500' : 'border-brand text-brand'}`}
-                      >
-                        {r.settled ? 'Mark unpaid' : 'Mark settled'}
-                      </button>
+                  <div className="flex shrink-0 items-center gap-3">
+                    {r.sent_at ? (
+                      <div className="text-right">
+                        <p className="font-display text-lg font-bold">{peso(r.charge)}</p>
+                        <p className="text-xs text-brand">Sent {formatWhen(r.sent_at)}</p>
+                      </div>
+                    ) : admin ? (
+                      <>
+                        <input
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          inputMode="decimal"
+                          placeholder="₱ price"
+                          className="w-28 rounded-lg border-b-2 border-slate-300 bg-slate-100 px-3 py-2 outline-none focus:border-link dark:border-slate-600 dark:bg-slate-700"
+                          value={prices[r.id] ?? ''}
+                          onChange={(e) => setPrices({ ...prices, [r.id]: e.target.value })}
+                          aria-label={`Price for ${r.item_name}`}
+                        />
+                        <button
+                          onClick={() => send(r.id)}
+                          disabled={busyId === r.id || !(Number(prices[r.id]) > 0)}
+                          className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+                        >
+                          {busyId === r.id ? 'Sending…' : 'Send to accounting'}
+                        </button>
+                      </>
+                    ) : (
+                      <span className="text-sm text-amber-600">Waiting for admin</span>
                     )}
                   </div>
                 </div>
