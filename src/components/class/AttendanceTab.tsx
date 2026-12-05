@@ -35,6 +35,7 @@ export default function AttendanceTab({
   const [date, setDate] = useState(todayPH())
   const [month, setMonth] = useState(monthOf(todayPH()))
   const [view, setView] = useState<'day' | 'summary'>('day')
+  const [find, setFind] = useState('')
   const [error, setError] = useState('')
   const sorted = useMemo(() => [...students].sort((a, b) => nameOf(a).localeCompare(nameOf(b))), [students])
 
@@ -168,8 +169,17 @@ export default function AttendanceTab({
             {sorted.length === 0 ? (
               <p className="text-sm text-slate-400">No students yet.</p>
             ) : (
-              <ul className="divide-y divide-slate-100 dark:divide-slate-700">
-                {sorted.map((s) => {
+              <>
+              {sorted.length > 8 && (
+                <input
+                  className="mb-2 w-full rounded-full bg-slate-100 px-4 py-2 text-sm outline-none dark:bg-slate-700"
+                  placeholder="Search students"
+                  value={find}
+                  onChange={(e) => setFind(e.target.value)}
+                />
+              )}
+              <ul className="max-h-[32rem] divide-y divide-slate-100 overflow-y-auto pr-1 dark:divide-slate-700">
+                {sorted.filter((s) => !find.trim() || nameOf(s).toLowerCase().includes(find.trim().toLowerCase())).map((s) => {
                   const cur = forDay.get(s.id)
                   return (
                     <li key={s.id} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between">
@@ -193,13 +203,14 @@ export default function AttendanceTab({
                   )
                 })}
               </ul>
+              </>
             )}
           </section>
         </div>
       ) : (
-        <section className="overflow-x-auto rounded-2xl bg-white shadow-sm dark:bg-card-dark">
+        <section className="max-h-[70vh] overflow-auto rounded-2xl bg-white shadow-sm dark:bg-card-dark">
           <table className="w-full min-w-[36rem] text-sm">
-            <thead className="text-left text-xs uppercase tracking-wide text-slate-400">
+            <thead className="sticky top-0 z-10 bg-white text-left text-xs uppercase tracking-wide text-slate-400 dark:bg-card-dark">
               <tr>
                 <th className="px-5 py-3">Student</th>
                 {STATUSES.map((x) => (
