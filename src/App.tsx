@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import { useAuth } from './auth/AuthProvider'
 import AppShell from './components/AppShell'
 import SignIn from './pages/SignIn'
+import SignUp from './pages/SignUp'
+import ResetPassword from './pages/ResetPassword'
 import Classes from './pages/Classes'
 import ClassPage from './pages/ClassPage'
 import Requests from './pages/Requests'
@@ -18,6 +20,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/sign-in" element={<SignIn />} />
+      <Route path="/sign-up" element={<SignUp />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route
         element={
           <RequireAuth>

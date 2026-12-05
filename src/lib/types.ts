@@ -4,7 +4,11 @@ export type Profile = {
   id: string
   email: string
   full_name: string
+  first_name: string
+  last_name: string
+  id_number: string
   role: Role
+  requested_role: Role | null
   department_id: number | null
 }
 
