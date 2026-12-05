@@ -42,11 +42,13 @@ export default function ReportCard({
         {reporter}, {formatWhen(r.created_at)}
       </p>
       {r.resolution && (
-        <p className="mt-2 border-t border-black/5 pt-2 text-xs text-slate-600 dark:border-white/10 dark:text-slate-300">
-          NAS: {r.resolution === 'replaced' ? 'gave the group a working replacement' : r.resolution === 'charged' ? "charged to the leader's school account" : 'not the group’s fault, no charge'}
-          {r.resolution_note && ` · ${r.resolution_note}`}
-          {r.resolved_at && ` · ${formatWhen(r.resolved_at)}`}
-        </p>
+        <div className="mt-2 border-t border-black/5 pt-2 text-sm dark:border-white/10">
+          <p className="font-semibold text-slate-700 dark:text-slate-200">
+            NAS: {r.resolution === 'replaced' ? 'gave the group a working replacement' : r.resolution === 'charged' ? "charged to the leader's school account" : 'not the group’s fault, no charge'}
+            {r.resolved_at && <span className="font-normal text-slate-500"> · {formatWhen(r.resolved_at)}</span>}
+          </p>
+          {r.resolution_note && <p className="mt-1 rounded-lg bg-amber-50 px-3 py-2 text-slate-800 dark:bg-amber-900/20 dark:text-slate-100">💬 {r.resolution_note}</p>}
+        </div>
       )}
       {onOpen && <p className="mt-2 text-xs font-semibold text-link">Tap to replace →</p>}
     </>

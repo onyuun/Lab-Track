@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { cleanLink, MAX_PDF_MB, openPdf, removePdf, uploadPdf } from '../lib/manuals'
+import { cleanLink, MAX_PDF_MB, openPdf, prepareManual, removePdf, uploadPdf } from '../lib/manuals'
 import type { ClassRow } from '../lib/types'
 
 // The whole-semester lab manual students print once.
@@ -10,6 +10,7 @@ export default function ManualCard({ cls, isOwner, onChange }: { cls: ClassRow; 
   const [error, setError] = useState('')
   const [linking, setLinking] = useState(false)
   const [link, setLink] = useState(cls.manual_url ?? '')
+  useEffect(() => prepareManual(cls.manual_path), [cls.manual_path])
   const has = !!(cls.manual_path || cls.manual_url)
 
   if (!isOwner && !has) return null

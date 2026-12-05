@@ -251,7 +251,7 @@ export default function ClassPage() {
                         <Link to={`/classes/${cls.id}/experiments/${x.id}`} className="min-w-0 truncate hover:text-link">
                           {x.title}
                         </Link>
-                        <button onClick={() => setExpArchived(x.id, false)} className="shrink-0 font-semibold text-link">
+                        <button onClick={() => setExpArchived(x.id, false)} className="btn-soft shrink-0">
                           Restore
                         </button>
                       </li>

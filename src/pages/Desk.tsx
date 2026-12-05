@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { useLive } from '../lib/live'
 import StatusPill from '../components/requests/StatusPill'
 import ScanDialog from '../components/requests/ScanDialog'
 import { useAuth } from '../auth/AuthProvider'
@@ -63,9 +64,8 @@ export default function Desk() {
 
   useEffect(() => {
     load()
-    const t = setInterval(load, 15000) // keep the queue fresh while the NAS is on duty
-    return () => clearInterval(t)
   }, [load])
+  useLive(load, 10000) // keep the queue fresh while the NAS is on duty
 
   const current = TABS.find((t) => t.key === tab)!
   const count = (t: (typeof TABS)[number]) => (rows ?? []).filter((r) => t.statuses.includes(r.status)).length
@@ -99,7 +99,7 @@ export default function Desk() {
                   onChange={(e) => setCode(e.target.value)}
                   aria-label="Request code"
                 />
-                <button disabled={code.trim().length < 6} className="px-3 text-sm font-semibold text-link disabled:text-slate-300">
+                <button disabled={code.trim().length < 6} className="btn-soft mr-1 !py-1">
                   Open
                 </button>
               </form>

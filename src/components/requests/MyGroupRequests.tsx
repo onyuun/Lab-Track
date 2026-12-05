@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { useLive } from '../../lib/live'
 import { formatWhen, personName, type MaterialRequest, type Person } from '../../lib/types'
 import StatusPill from './StatusPill'
 
@@ -11,8 +12,8 @@ type Info = { groupName: string; isLeader: boolean; leader: Person | null; reque
 export default function MyGroupRequests({ classId, expId, userId }: { classId: string; expId: string; userId: string }) {
   const [info, setInfo] = useState<Info | undefined>(undefined)
 
-  useEffect(() => {
-    ;(async () => {
+  const load = useCallback(async () => {
+    {
       const { data: me } = await supabase
         .from('group_members')
         .select('group_id, is_leader')
@@ -37,8 +38,12 @@ export default function MyGroupRequests({ classId, expId, userId }: { classId: s
         leader = p as Person | null
       }
       setInfo({ groupName: g?.name ?? '', isLeader: me.is_leader, leader, requests: (r as Row[]) ?? [], block: (block as string | null) ?? '' })
-    })()
+    }
   }, [classId, expId, userId])
+  useEffect(() => {
+    load()
+  }, [load])
+  useLive(load)
 
   if (info === undefined) return <div className="h-20 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-700" />
   if (info === null)
@@ -61,6 +66,7 @@ export default function MyGroupRequests({ classId, expId, userId }: { classId: s
           <div className="min-w-0">
             <p className="font-medium">{info.groupName} · {r.request_items[0]?.count ?? 0} items</p>
             <p className="text-xs text-slate-500">Sent {formatWhen(r.created_at)}</p>
+            {r.staff_note && <p className="mt-1 truncate text-xs font-semibold text-amber-700 dark:text-amber-300">💬 NAS: {r.staff_note}</p>}
           </div>
           <StatusPill status={r.status} />
         </Link>

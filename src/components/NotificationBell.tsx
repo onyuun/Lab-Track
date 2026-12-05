@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { createPortal } from 'react-dom'
 import { supabase } from '../lib/supabase'
 import { formatWhen } from '../lib/types'
 import { BellIcon } from './Icons'
+import { announceUpdate } from '../lib/live'
 
 type Note = {
   id: string
@@ -13,7 +15,8 @@ type Note = {
   created_at: string
 }
 
-// The bell: newest 20 notifications, unread count, checked every 30 seconds.
+// The bell: newest notifications and the unread count. New ones arrive instantly (Realtime, with a
+// 20-second check as backup), pop up as a toast, and tell open pages to reload.
 export default function NotificationBell({ userId }: { userId: string }) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -21,6 +24,8 @@ export default function NotificationBell({ userId }: { userId: string }) {
   const [unread, setUnread] = useState(0)
   const [limit, setLimit] = useState(20)
   const box = useRef<HTMLDivElement>(null)
+  const [toast, setToast] = useState<Note | null>(null)
+  const newest = useRef<string | null | undefined>(undefined) // undefined = first load, no toast
 
   const load = useCallback(async () => {
     if (!userId) return
@@ -33,17 +38,44 @@ export default function NotificationBell({ userId }: { userId: string }) {
         .limit(limit),
       supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', userId).is('read_at', null),
     ])
-    setNotes((data as Note[]) ?? [])
+    const list = (data as Note[]) ?? []
+    setNotes(list)
     setUnread(count ?? 0)
+    const top = list[0] ?? null
+    if (newest.current !== undefined && top && top.id !== newest.current && !top.read_at) {
+      setToast(top)
+      announceUpdate()
+    }
+    newest.current = top?.id ?? null
   }, [userId, limit])
 
   useEffect(() => {
     load()
     const t = setInterval(() => {
       if (document.visibilityState === 'visible') load()
-    }, 30000)
+    }, 20000)
     return () => clearInterval(t)
   }, [load])
+
+  // Instant: Supabase Realtime tells us when a notification for this person is added.
+  const loadRef = useRef(load)
+  loadRef.current = load
+  useEffect(() => {
+    if (!userId) return
+    const ch = supabase
+      .channel(`notes-${userId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, () => loadRef.current())
+      .subscribe()
+    return () => {
+      supabase.removeChannel(ch)
+    }
+  }, [userId])
+
+  useEffect(() => {
+    if (!toast) return
+    const t = setTimeout(() => setToast(null), 8000)
+    return () => clearTimeout(t)
+  }, [toast])
 
   useEffect(() => {
     if (!open) return
@@ -85,12 +117,42 @@ export default function NotificationBell({ userId }: { userId: string }) {
           </span>
         )}
       </button>
+      {toast &&
+        !open &&
+        createPortal(
+          <div
+            role="status"
+            className="fixed inset-x-3 bottom-4 z-50 flex animate-rise items-start gap-3 rounded-2xl border-l-4 border-brand bg-white p-4 shadow-2xl sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-96 dark:bg-card-dark"
+          >
+            <span className="mt-0.5 text-brand">
+              <BellIcon />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-slate-800 dark:text-white">{toast.title}</p>
+              {toast.body && <p className="mt-0.5 line-clamp-3 text-sm text-slate-600 dark:text-slate-300">{toast.body}</p>}
+              <div className="mt-2 flex gap-2">
+                {toast.link && (
+                  <button
+                    onClick={() => (openNote(toast), setToast(null))}
+                    className="rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-white hover:bg-brand-dark"
+                  >
+                    Open
+                  </button>
+                )}
+                <button onClick={() => setToast(null)} className="btn-soft">
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
       {open && (
         <div className="fixed inset-x-3 top-16 z-20 max-h-[70vh] overflow-y-auto rounded-2xl bg-white shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-3 sm:w-96 dark:bg-card-dark">
           <div className="sticky top-0 flex items-center justify-between border-b border-slate-100 bg-white px-4 py-3 dark:border-slate-700 dark:bg-card-dark">
             <p className="font-display font-semibold text-slate-800 dark:text-white">Notifications</p>
             {unread > 0 && (
-              <button onClick={markAll} className="text-sm font-semibold text-link">
+              <button onClick={markAll} className="btn-soft">
                 Mark all as read
               </button>
             )}
@@ -116,7 +178,7 @@ export default function NotificationBell({ userId }: { userId: string }) {
               ))}
               {notes.length >= limit && (
                 <li className="p-3 text-center">
-                  <button onClick={() => setLimit(limit + 20)} className="text-sm font-semibold text-link">
+                  <button onClick={() => setLimit(limit + 20)} className="btn-soft">
                     Show older
                   </button>
                 </li>

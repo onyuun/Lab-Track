@@ -279,7 +279,7 @@ function FlagModal({
         <button
           type="button"
           onClick={() => setRows([...rows, { item_name: items[0]?.item_name ?? '', problem: 'damaged', quantity: 1, note: '' }])}
-          className="text-sm font-semibold text-link"
+          className="btn-soft"
         >
           + Add another item
         </button>

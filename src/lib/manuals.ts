@@ -8,7 +8,8 @@ export async function uploadPdf(classId: string, file: File, label: string): Pro
   if (file.type !== 'application/pdf') throw new Error('Please choose a PDF file.')
   if (file.size > MAX_PDF_MB * 1024 * 1024) throw new Error(`The PDF is larger than ${MAX_PDF_MB} MB.`)
   const path = `${classId}/${label}-${Date.now()}.pdf`
-  const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: 'application/pdf' })
+  // Each upload gets a new name, so browsers may keep it cached for a long time.
+  const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: 'application/pdf', cacheControl: '31536000' })
   if (error) throw error
   return path
 }
@@ -26,19 +27,50 @@ export function cleanLink(raw: string): string {
 }
 
 export async function removePdf(path: string | null) {
-  if (path) await supabase.storage.from(BUCKET).remove([path])
+  if (!path) return
+  localStorage.removeItem(cacheKey(path))
+  await supabase.storage.from(BUCKET).remove([path])
 }
 
-/** Opens a private PDF in a new tab through a short-lived link. */
+// Signed links are reused for the day, so opening the same manual again comes from the browser's cache
+// instead of downloading the whole PDF each time.
+const LINK_HOURS = 24
+const cacheKey = (path: string) => `labtrack-pdf:${path}`
+
+async function signedLink(path: string): Promise<string | null> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(cacheKey(path)) ?? 'null') as { url: string; until: number } | null
+    if (saved && saved.until > Date.now()) return saved.url
+  } catch {
+    /* ignore a broken cache entry */
+  }
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, LINK_HOURS * 3600)
+  if (error || !data) return null
+  // Stop using it an hour before it expires.
+  localStorage.setItem(cacheKey(path), JSON.stringify({ url: data.signedUrl, until: Date.now() + (LINK_HOURS - 1) * 3600e3 }))
+  return data.signedUrl
+}
+
+/** Gets the link ready ahead of a tap, so opening is quicker. */
+export function prepareManual(path: string | null | undefined) {
+  if (path) void signedLink(path)
+}
+
+/** Opens a private PDF in a new tab. */
 export async function openPdf(path: string) {
   // Open the tab first so phone browsers don't block it as a pop-up.
   const tab = window.open('', '_blank')
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 60 * 10)
-  if (error || !data) {
+  if (tab) {
+    tab.document.title = 'Opening lab manual…'
+    tab.document.body.innerHTML =
+      '<p style="font:16px system-ui,sans-serif;color:#475569;text-align:center;margin-top:30vh">Opening the lab manual…</p>'
+  }
+  const url = await signedLink(path)
+  if (!url) {
     tab?.close()
     alert('Could not open the PDF. Please try again.')
     return
   }
-  if (tab) tab.location.href = data.signedUrl
-  else window.location.href = data.signedUrl
+  if (tab) tab.location.href = url
+  else window.location.href = url
 }
