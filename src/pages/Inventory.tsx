@@ -181,7 +181,12 @@ export function LabInventory() {
               {shown.map((r) => (
                 <tr key={r.id} onClick={admin ? () => setEditing(r) : undefined} className={admin ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/50' : ''}>
                   <td className="px-5 py-3">
-                    <p className="font-medium">{r.name}</p>
+                    <p className="font-medium">
+                      {r.name}{' '}
+                      <Link to={`/inventory/item/${r.id}`} onClick={(e) => e.stopPropagation()} className="ml-1 text-xs font-semibold text-link">
+                        History
+                      </Link>
+                    </p>
                     <p className="text-xs text-slate-400">
                       {r.kind === 'equipment' ? 'Equipment' : 'Component'}
                       {r.asset_tags && ` · ${r.asset_tags}`}

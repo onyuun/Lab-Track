@@ -1,7 +1,7 @@
 import { supabase } from './supabase'
 
 const BUCKET = 'lab-manuals'
-export const MAX_PDF_MB = 20
+export const MAX_PDF_MB = 10
 
 /** Uploads a PDF under the class's folder and returns its storage path. */
 export async function uploadPdf(classId: string, file: File, label: string): Promise<string> {
@@ -11,6 +11,18 @@ export async function uploadPdf(classId: string, file: File, label: string): Pro
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: 'application/pdf' })
   if (error) throw error
   return path
+}
+
+/** A shared link (Google Drive, OneDrive…) or '' when the text isn't a web link. */
+export function cleanLink(raw: string): string {
+  const s = raw.trim()
+  if (!s) return ''
+  try {
+    const u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`)
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : ''
+  } catch {
+    return ''
+  }
 }
 
 export async function removePdf(path: string | null) {

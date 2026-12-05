@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { removePdf, uploadPdf } from '../lib/manuals'
+import { cleanLink, MAX_PDF_MB, removePdf, uploadPdf } from '../lib/manuals'
 import type { Experiment, Material } from '../lib/types'
 import { inputClass, primaryButton } from '../components/Modal'
 import ItemPicker from '../components/ItemPicker'
@@ -24,6 +24,7 @@ export default function ExperimentEditor() {
   const [manualPath, setManualPath] = useState<string | null>(null)
   const [newPdf, setNewPdf] = useState<File | null>(null)
   const [removeOldPdf, setRemoveOldPdf] = useState(false)
+  const [manualUrl, setManualUrl] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(isNew)
@@ -52,6 +53,7 @@ export default function ExperimentEditor() {
         setNotes(x.notes)
         setGroupsChoose(x.groups_choose_materials)
         setManualPath(x.manual_path)
+        setManualUrl(x.manual_url ?? '')
       }
       if (m && m.length) setMaterials(m as Material[])
       setLoaded(true)
@@ -66,6 +68,8 @@ export default function ExperimentEditor() {
     setBusy(true)
     setError('')
     try {
+      const url = cleanLink(manualUrl)
+      if (manualUrl.trim() && !url) throw new Error('The manual link is not a web link. Paste the full share link.')
       let pdfPath = removeOldPdf ? null : manualPath
       if (newPdf) pdfPath = await uploadPdf(classId, newPdf, 'experiment')
 
@@ -76,6 +80,7 @@ export default function ExperimentEditor() {
         notes: notes.trim(),
         groups_choose_materials: groupsChoose,
         manual_path: pdfPath,
+        manual_url: url || null,
       }
       let experimentId = expId
       if (isNew) {
@@ -202,7 +207,17 @@ export default function ExperimentEditor() {
           <textarea id="notes" rows={3} className={inputClass} placeholder="Safety reminders, what to bring, how to submit" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </div>
         <div>
-          <span className={label}>Experiment PDF (optional)</span>
+          <label className={label} htmlFor="murl">
+            Manual link (optional)
+          </label>
+          <input
+            id="murl"
+            className={`${inputClass} mb-3`}
+            placeholder="Google Drive or OneDrive share link"
+            value={manualUrl}
+            onChange={(e) => setManualUrl(e.target.value)}
+          />
+          <span className={label}>Or upload a PDF (optional, up to {MAX_PDF_MB} MB)</span>
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={() => fileInput.current?.click()} className="rounded-full border-2 border-slate-300 px-5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700">
               {currentPdfName ? 'Choose another PDF' : 'Choose PDF'}

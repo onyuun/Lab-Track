@@ -7,6 +7,8 @@ import Charges from './pages/Charges'
 import Inventory, { LabInventory } from './pages/Inventory'
 import Dashboard from './pages/admin/Dashboard'
 import People from './pages/admin/People'
+import ItemHistory from './pages/ItemHistory'
+import Audit from './pages/admin/Audit'
 import AppShell from './components/AppShell'
 import SignIn from './pages/SignIn'
 import SignUp from './pages/SignUp'
@@ -50,9 +52,11 @@ export default function App() {
         <Route path="/charges" element={<Navigate to="/admin/reports" replace />} />
         <Route path="/admin" element={<Dashboard />} />
         <Route path="/admin/people" element={<People />} />
+        <Route path="/admin/audit" element={<Audit />} />
         <Route path="/admin/reports" element={<Charges />} />
         <Route path="/inventory" element={<Inventory />} />
         <Route path="/inventory/:lab" element={<LabInventory />} />
+        <Route path="/inventory/item/:itemId" element={<ItemHistory />} />
         <Route path="/classes" element={<Classes />} />
         <Route path="/classes/:id" element={<ClassPage />} />
         <Route path="/classes/:id/experiments/new" element={<ExperimentEditor />} />

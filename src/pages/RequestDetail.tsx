@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthProvider'
 import Modal, { inputClass, primaryButton } from '../components/Modal'
 import StatusPill from '../components/requests/StatusPill'
 import NasPanel from '../components/requests/NasPanel'
+import RequestQr from '../components/requests/RequestQr'
 import ReportCard, { ResolveModal } from '../components/requests/ReportCard'
 import {
   isStaff,
@@ -18,6 +19,8 @@ import {
   type Person,
   type RequestItem,
   type RequestStatus,
+  isOverdue,
+  timeOf,
 } from '../lib/types'
 
 const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
@@ -137,6 +140,11 @@ export default function RequestDetail() {
           </div>
           <StatusPill status={req.status} />
         </div>
+        {req.status === 'released' && req.due_at && (
+          <p className={`mt-3 rounded-xl p-3 text-sm font-semibold ${isOverdue(req) ? 'bg-red-50 text-flag dark:bg-red-900/20' : 'bg-sky-50 text-sky-800 dark:bg-sky-900/30 dark:text-sky-200'}`}>
+            {isOverdue(req) ? `Overdue: everything was due back at ${timeOf(req.due_at)}.` : `Return everything to the lab desk by ${timeOf(req.due_at)}.`}
+          </p>
+        )}
         <Timeline status={req.status} />
         {!staff && (
           <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-700 dark:text-slate-200">{STATUS_HINT[req.status]}</p>
@@ -153,6 +161,8 @@ export default function RequestDetail() {
         )}
         {req.id_returned && <p className="mt-3 text-sm text-slate-500">School ID given back.</p>}
       </section>
+
+      {myRole.member && ['submitted', 'approved', 'released', 'returned'].includes(req.status) && <RequestQr id={req.id} />}
 
       {findings.length > 0 && (
         <section className={card}>
@@ -197,6 +207,7 @@ export default function RequestDetail() {
             <li key={it.id} className="flex items-center justify-between gap-3 py-2">
               <span className="min-w-0">
                 {it.item_name}
+                {it.asset_tags && <span className="ml-2 text-sm text-slate-500">({it.asset_tags})</span>}
                 {it.is_extra && <span className="ml-2 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">Extra</span>}
               </span>
               <span className="font-semibold text-slate-500">× {it.quantity}</span>

@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { ROLE_COLOR, ROLE_LABEL } from '../lib/types'
 import NotificationBell from './NotificationBell'
-import { BoxIcon, ChargesIcon, ClassesIcon, DashboardIcon, DeskIcon, PeopleIcon, FlaskLogo, MoonIcon, RequestsIcon, SunIcon } from './Icons'
+import { HistoryIcon, BoxIcon, ChargesIcon, ClassesIcon, DashboardIcon, DeskIcon, PeopleIcon, FlaskLogo, MoonIcon, RequestsIcon, SunIcon } from './Icons'
 
 const studentNav = [
   { to: '/classes', label: 'Classes', icon: ClassesIcon },
@@ -23,6 +23,7 @@ const adminNav = [
   { to: '/inventory', label: 'Inventory', icon: BoxIcon },
   { to: '/admin/reports', label: 'Reports', icon: ChargesIcon },
   { to: '/desk', label: 'Lab desk', icon: DeskIcon },
+  { to: '/admin/audit', label: 'Activity log', icon: HistoryIcon },
 ]
 
 function useDarkMode() {
