@@ -10,6 +10,8 @@ export type Profile = {
   role: Role
   requested_role: Role | null
   department_id: number | null
+  program_id?: number | null
+  avatar_url?: string | null
 }
 
 export type ClassRow = {
