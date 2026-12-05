@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import StatusPill from '../components/requests/StatusPill'
 import ScanDialog from '../components/requests/ScanDialog'
@@ -28,7 +28,19 @@ export default function Desk() {
   const [people, setPeople] = useState<Map<string, Person>>(new Map())
   const [tab, setTab] = useState('new')
   const { profile } = useAuth()
-  const isNas = profile?.role === 'nas'
+  const isNas = profile?.role === 'nas' || profile?.role === 'admin'
+  const navigate = useNavigate()
+  const [code, setCode] = useState('')
+  const [codeError, setCodeError] = useState('')
+
+  async function openCode(e: FormEvent) {
+    e.preventDefault()
+    setCodeError('')
+    const { data } = await supabase.from('material_requests').select('id').eq('code', code.trim().toUpperCase()).order('created_at', { ascending: false }).limit(1)
+    const id = (data as { id: string }[] | null)?.[0]?.id
+    if (id) navigate(`/requests/${id}`)
+    else setCodeError('No request has that code.')
+  }
   const [scanning, setScanning] = useState(false)
   const closeScan = useCallback(() => setScanning(false), [])
 
@@ -60,15 +72,33 @@ export default function Desk() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <div className="mb-5 flex items-start justify-between gap-3">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="mb-1 font-display text-2xl font-bold text-slate-800 dark:text-white">Lab desk</h1>
           <p className="text-slate-500">Requests from every class. This page refreshes by itself.</p>
         </div>
         {isNas && (
-          <button onClick={() => setScanning(true)} className="shrink-0 rounded-full bg-brand px-5 py-2 font-semibold text-white hover:bg-brand-dark">
-            Scan QR
-          </button>
+          <div className="flex shrink-0 flex-col gap-1 sm:items-end">
+            <div className="flex gap-2">
+              <form onSubmit={openCode} className="flex overflow-hidden rounded-full bg-white shadow-sm dark:bg-card-dark">
+                <input
+                  className="w-28 bg-transparent px-4 py-2 text-sm uppercase tracking-widest outline-none"
+                  placeholder="Code"
+                  maxLength={6}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  aria-label="Request code"
+                />
+                <button disabled={code.trim().length < 6} className="px-3 text-sm font-semibold text-link disabled:text-slate-300">
+                  Open
+                </button>
+              </form>
+              <button onClick={() => setScanning(true)} className="rounded-full bg-brand px-5 py-2 font-semibold text-white hover:bg-brand-dark">
+                Scan QR
+              </button>
+            </div>
+            {codeError && <p className="text-xs text-flag">{codeError}</p>}
+          </div>
         )}
       </div>
       {scanning && <ScanDialog onClose={closeScan} />}
@@ -120,6 +150,7 @@ export default function Desk() {
                   </span>
                   <span>{r.request_items[0]?.count ?? 0} items</span>
                   <span>Sent {formatWhen(r.created_at)}</span>
+                  {r.code && <span className="font-mono font-semibold tracking-wider text-slate-500">#{r.code}</span>}
                   {r.status === 'released' && r.due_at && (
                     <span className={isOverdue(r) ? 'font-semibold text-flag' : ''}>{isOverdue(r) ? 'Overdue since' : 'Due back'} {timeOf(r.due_at)}</span>
                   )}

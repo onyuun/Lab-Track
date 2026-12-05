@@ -143,6 +143,7 @@ export type MaterialRequest = {
   returned_at: string | null
   checked_at: string | null
   due_at?: string | null
+  code?: string
   created_at: string
   updated_at: string
 }
