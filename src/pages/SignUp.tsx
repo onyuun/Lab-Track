@@ -7,14 +7,6 @@ import AuthLayout, { bigButton, fieldClass } from '../components/auth/AuthLayout
 import PasswordInput from '../components/auth/PasswordInput'
 import Stepper from '../components/auth/Stepper'
 
-type AccountType = 'student' | 'faculty' | 'nas'
-
-const TYPES: { value: AccountType; label: string; hint: string; icon: string }[] = [
-  { value: 'student', label: 'Student', hint: 'I take lab classes', icon: '🎒' },
-  { value: 'faculty', label: 'Teacher', hint: 'I handle lab classes', icon: '🎓' },
-  { value: 'nas', label: 'NAS', hint: 'I work in the lab', icon: '🧰' },
-]
-
 const DEPARTMENTS = [
   { code: 'CPE', name: 'Computer Engineering' },
   { code: 'CHEM', name: 'Chemistry' },
@@ -42,7 +34,6 @@ export default function SignUp() {
   const [confirm, setConfirm] = useState('')
 
   // Step 2
-  const [type, setType] = useState<AccountType>('student')
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [idNumber, setIdNumber] = useState('')
@@ -94,7 +85,6 @@ export default function SignUp() {
           last_name: lastName.trim(),
           id_number: idNumber.trim(),
           department,
-          requested_role: type === 'student' ? null : type,
         },
       },
     })
@@ -198,43 +188,18 @@ export default function SignUp() {
         <form onSubmit={createAccount} className="space-y-4">
           <h1 className="font-display text-3xl font-bold text-slate-800 dark:text-white">Tell us about you</h1>
 
-          <fieldset className="grid grid-cols-3 gap-3">
-            <legend className="sr-only">Account type</legend>
-            {TYPES.map((t) => (
-              <label
-                key={t.value}
-                className={`flex cursor-pointer flex-col items-center gap-1 rounded-2xl border-2 px-2 py-4 text-center transition ${
-                  type === t.value
-                    ? 'border-brand bg-green-50 text-brand-dark dark:bg-slate-700'
-                    : 'border-slate-200 text-slate-500 hover:border-slate-300 dark:border-slate-600'
-                }`}
-              >
-                <input type="radio" name="type" value={t.value} checked={type === t.value} onChange={() => setType(t.value)} className="sr-only" />
-                <span className="text-2xl" aria-hidden>
-                  {t.icon}
-                </span>
-                <span className="font-display font-semibold">{t.label}</span>
-                <span className="text-xs text-slate-400">{t.hint}</span>
-              </label>
-            ))}
-          </fieldset>
-          {type !== 'student' && (
-            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-slate-700 dark:text-amber-200">
-              A lab admin approves {type === 'faculty' ? 'Teacher' : 'NAS'} accounts. Until then you can sign in, but you'll only see
-              the student pages.
-            </p>
-          )}
+          <p className="text-slate-500">Everyone starts with a student account. Teachers and lab staff get their access from the lab admin.</p>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <input className={fieldClass} placeholder="First name" autoComplete="given-name" value={firstName} onChange={(e) => setFirstName(e.target.value)} aria-label="First name" required />
             <input className={fieldClass} placeholder="Last name" autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} aria-label="Last name" required />
             <input
               className={fieldClass}
-              placeholder={type === 'faculty' ? 'Employee ID (optional)' : 'School ID number'}
+              placeholder="School ID number"
               value={idNumber}
               onChange={(e) => setIdNumber(e.target.value)}
-              aria-label="ID number"
-              required={type !== 'faculty'}
+              aria-label="School ID number"
+              required
             />
             <select className={fieldClass} value={department} onChange={(e) => setDepartment(e.target.value)} aria-label="Department">
               {DEPARTMENTS.map((d) => (
@@ -244,9 +209,7 @@ export default function SignUp() {
               ))}
             </select>
           </div>
-          {type !== 'faculty' && (
-            <p className="text-xs text-slate-400">Your ID number is what the NAS checks when you borrow lab items.</p>
-          )}
+          <p className="text-xs text-slate-400">Your ID number is what the NAS checks when you borrow lab items.</p>
 
           {error && <p className="text-sm text-flag">{error}</p>}
           <div className="flex gap-3 pt-4">
@@ -298,33 +261,25 @@ export default function SignUp() {
       {step === 4 && (
         <div className="space-y-4">
           <h1 className="font-display text-3xl font-bold text-slate-800 dark:text-white">You're all set, {firstName.trim() || 'there'}!</h1>
-          {type === 'student' ? (
-            <form onSubmit={joinNow} className="space-y-4">
-              <p className="text-slate-500">Have a class code from your teacher? Join your class now.</p>
-              <input
-                className={`${fieldClass} text-center font-display text-2xl tracking-[0.4em] uppercase`}
-                placeholder="CLASS CODE"
-                maxLength={6}
-                value={classCode}
-                onChange={(e) => setClassCode(e.target.value)}
-                aria-label="Class code"
-              />
-              {error && <p className="text-sm text-flag">{error}</p>}
-              <button type="submit" disabled={busy || classCode.trim().length < 6} className={bigButton}>
-                {busy ? 'Joining…' : 'Join class'}
-              </button>
-            </form>
-          ) : (
-            <p className="text-slate-500">
-              Your {type === 'faculty' ? 'Teacher' : 'NAS'} request was sent to the lab admin. You'll get full access once it's approved.
-            </p>
-          )}
-          <button
-            onClick={() => navigate('/classes', { replace: true })}
-            className={type === 'student' ? 'w-full py-2 font-semibold text-link' : bigButton}
-          >
-            {type === 'student' ? 'Skip for now' : 'Go to LabTrack'}
+          <form onSubmit={joinNow} className="space-y-4">
+            <p className="text-slate-500">Have a class code from your teacher? Join your class now.</p>
+            <input
+              className={`${fieldClass} text-center font-display text-2xl tracking-[0.4em] uppercase`}
+              placeholder="CLASS CODE"
+              maxLength={6}
+              value={classCode}
+              onChange={(e) => setClassCode(e.target.value)}
+              aria-label="Class code"
+            />
+            {error && <p className="text-sm text-flag">{error}</p>}
+            <button type="submit" disabled={busy || classCode.trim().length < 6} className={bigButton}>
+              {busy ? 'Joining…' : 'Join class'}
+            </button>
+          </form>
+          <button onClick={() => navigate('/classes', { replace: true })} className="w-full py-2 font-semibold text-link">
+            Skip for now
           </button>
+          <p className="text-center text-xs text-slate-400">Teacher or lab staff? Ask the lab admin to switch your account.</p>
         </div>
       )}
 
