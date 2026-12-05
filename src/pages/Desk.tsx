@@ -19,7 +19,7 @@ const TABS: { key: string; label: string; statuses: RequestStatus[]; empty: stri
   { key: 'ready', label: 'To hand out', statuses: ['approved'], empty: 'Nothing waiting at the counter.' },
   { key: 'out', label: 'Out now', statuses: ['released'], empty: 'No items are out with groups.' },
   { key: 'check', label: 'To check', statuses: ['returned'], empty: 'No returns waiting to be checked.' },
-  { key: 'done', label: 'Done', statuses: ['cleared', 'flagged', 'rejected', 'cancelled'], empty: 'Nothing finished yet.' },
+  { key: 'done', label: 'Done (latest 50)', statuses: ['cleared', 'flagged', 'rejected', 'cancelled'], empty: 'Nothing finished yet.' },
 ]
 
 // The NAS on duty works through requests stage by stage.
@@ -27,6 +27,7 @@ export default function Desk() {
   const [rows, setRows] = useState<Row[] | null>(null)
   const [people, setPeople] = useState<Map<string, Person>>(new Map())
   const [tab, setTab] = useState('new')
+  const [find, setFind] = useState('')
   const { profile } = useAuth()
   const isNas = profile?.role === 'nas' || profile?.role === 'admin'
   const navigate = useNavigate()
@@ -45,12 +46,13 @@ export default function Desk() {
   const closeScan = useCallback(() => setScanning(false), [])
 
   const load = useCallback(async () => {
-    const { data } = await supabase
-      .from('material_requests')
-      .select('*, experiments(title), groups(name), classes(subject_code, section), request_items(count), issue_reports(count)')
-      .order('created_at', { ascending: true })
-      .limit(300)
-    const list = (data as Row[]) ?? []
+    // Everything still open (oldest first), plus the 50 most recently finished.
+    const sel = '*, experiments(title), groups(name), classes(subject_code, section), request_items(count), issue_reports(count)'
+    const [{ data: open }, { data: done }] = await Promise.all([
+      supabase.from('material_requests').select(sel).in('status', ['submitted', 'approved', 'released', 'returned']).order('created_at', { ascending: true }).limit(1000),
+      supabase.from('material_requests').select(sel).in('status', ['cleared', 'flagged', 'rejected', 'cancelled']).order('updated_at', { ascending: false }).limit(50),
+    ])
+    const list = [...((open as Row[]) ?? []), ...((done as Row[]) ?? []).reverse()]
     setRows(list)
     const ids = [...new Set(list.map((r) => r.requested_by))]
     if (ids.length) {
@@ -67,7 +69,15 @@ export default function Desk() {
 
   const current = TABS.find((t) => t.key === tab)!
   const count = (t: (typeof TABS)[number]) => (rows ?? []).filter((r) => t.statuses.includes(r.status)).length
-  const shown = (rows ?? []).filter((r) => current.statuses.includes(r.status))
+  const q = find.trim().toLowerCase()
+  const shown = (rows ?? []).filter(
+    (r) =>
+      current.statuses.includes(r.status) &&
+      (!q ||
+        [r.groups?.name, r.classes?.subject_code, r.classes?.section, r.experiments?.title, r.code, personName(people.get(r.requested_by)), people.get(r.requested_by)?.id_number].some((x) =>
+          x?.toLowerCase().includes(q),
+        )),
+  )
   if (tab === 'done') shown.reverse()
 
   return (
@@ -121,6 +131,12 @@ export default function Desk() {
             )
           })}
         </div>
+      <input
+        className="mb-4 w-full rounded-full bg-white px-5 py-2 text-sm shadow-sm outline-none sm:w-80 dark:bg-card-dark"
+        placeholder="Search group, class, leader or code"
+        value={find}
+        onChange={(e) => setFind(e.target.value)}
+      />
       </div>
 
       {rows === null ? (

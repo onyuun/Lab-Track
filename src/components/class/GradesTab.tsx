@@ -38,6 +38,7 @@ export default function GradesTab({
   const [scaleDraft, setScaleDraft] = useState(String(scale))
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
+  const [find, setFind] = useState('')
 
   const load = useCallback(async () => {
     const [{ data: g }, gr, { data: f }] = await Promise.all([
@@ -72,6 +73,12 @@ export default function GradesTab({
     return list
   }, [groups, students])
 
+  const fq = find.trim().toLowerCase()
+  const shownSections = fq
+    ? sections
+        .map((g) => ({ ...g, students: g.name.toLowerCase().includes(fq) ? g.students : g.students.filter((s) => nameOf(s).toLowerCase().includes(fq)) }))
+        .filter((g) => g.students.length)
+    : sections
   const key = (sid: string, eid: string) => `${sid}|${eid}`
   const gradeMap = useMemo(() => new Map(grades.map((g) => [key(g.student_id, g.experiment_id), g.score])), [grades])
   const studentAvg = (sid: string) => avg(experiments.map((e) => gradeMap.get(key(sid, e.id))).filter((x): x is number => x !== undefined))
@@ -175,12 +182,20 @@ export default function GradesTab({
         </p>
       )}
       {error && <p className="text-sm text-flag">{error}</p>}
+      {students.length > 8 && (
+        <input
+          className="w-full rounded-full bg-white px-5 py-2 text-sm shadow-sm outline-none sm:w-80 dark:bg-card-dark"
+          placeholder="Search a student or group"
+          value={find}
+          onChange={(e) => setFind(e.target.value)}
+        />
+      )}
 
-      <div className="overflow-x-auto rounded-2xl bg-white shadow-sm dark:bg-card-dark">
+      <div className="max-h-[70vh] overflow-auto rounded-2xl bg-white shadow-sm dark:bg-card-dark">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-slate-100 text-xs text-slate-500 dark:border-slate-700">
-              <th className="sticky left-0 z-10 min-w-44 bg-white px-4 py-3 text-left font-semibold uppercase tracking-wide dark:bg-card-dark">Student</th>
+            <tr className="sticky top-0 z-20 border-b border-slate-100 bg-white text-xs text-slate-500 dark:border-slate-700 dark:bg-card-dark">
+              <th className="sticky left-0 z-30 min-w-44 bg-white px-4 py-3 text-left font-semibold uppercase tracking-wide dark:bg-card-dark">Student</th>
               {experiments.map((e, i) => (
                 <th key={e.id} className="min-w-24 px-2 py-3 text-center font-semibold" title={e.title}>
                   <span className="block text-slate-700 dark:text-slate-200">Exp {i + 1}</span>
@@ -191,7 +206,7 @@ export default function GradesTab({
             </tr>
           </thead>
           <tbody>
-            {sections.map((g) => (
+            {shownSections.map((g) => (
               <Fragment key={g.id || 'none'}>
                 <tr className="bg-slate-50 dark:bg-slate-700/40">
                   <td className="sticky left-0 z-10 bg-slate-50 px-4 py-2 font-display font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-100">

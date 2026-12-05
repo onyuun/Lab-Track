@@ -19,6 +19,7 @@ export default function NotificationBell({ userId }: { userId: string }) {
   const [open, setOpen] = useState(false)
   const [notes, setNotes] = useState<Note[]>([])
   const [unread, setUnread] = useState(0)
+  const [limit, setLimit] = useState(20)
   const box = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
@@ -29,12 +30,12 @@ export default function NotificationBell({ userId }: { userId: string }) {
         .select('id, title, body, link, read_at, created_at')
         .eq('user_id', userId)
         .order('created_at', { ascending: false })
-        .limit(20),
+        .limit(limit),
       supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', userId).is('read_at', null),
     ])
     setNotes((data as Note[]) ?? [])
     setUnread(count ?? 0)
-  }, [userId])
+  }, [userId, limit])
 
   useEffect(() => {
     load()
@@ -113,6 +114,13 @@ export default function NotificationBell({ userId }: { userId: string }) {
                   </button>
                 </li>
               ))}
+              {notes.length >= limit && (
+                <li className="p-3 text-center">
+                  <button onClick={() => setLimit(limit + 20)} className="text-sm font-semibold text-link">
+                    Show older
+                  </button>
+                </li>
+              )}
             </ul>
           )}
         </div>

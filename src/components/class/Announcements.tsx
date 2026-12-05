@@ -74,7 +74,7 @@ export default function Announcements({ classId, canPost }: { classId: string; c
       ) : posts.length === 0 ? (
         <p className="text-sm text-slate-400">Nothing posted yet.</p>
       ) : (
-        <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+        <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto pr-1 dark:divide-slate-700">
           {posts.map((p) => (
             <li key={p.id} className="py-3">
               <p className="whitespace-pre-line">{p.body}</p>

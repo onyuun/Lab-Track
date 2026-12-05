@@ -32,6 +32,7 @@ export default function ClassPage() {
   const [members, setMembers] = useState<Member[]>([])
   const [experiments, setExperiments] = useState<(Experiment & { experiment_materials: { count: number }[] })[]>([])
   const [copied, setCopied] = useState(false)
+  const [rosterFind, setRosterFind] = useState('')
   const isOwner = !!cls && cls.faculty_id === session?.user.id
   const isAdmin = profile?.role === 'admin'
   const [params, setParams] = useSearchParams()
@@ -274,14 +275,26 @@ export default function ClassPage() {
 
           {(isOwner || profile?.role === 'admin') && (
             <section className="rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark">
-              <h2 className="font-display text-lg font-semibold text-slate-800 dark:text-white">
-                Students <span className="text-slate-400">({members.length})</span>
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-lg font-semibold text-slate-800 dark:text-white">
+                  Students <span className="text-slate-400">({members.length})</span>
+                </h2>
+                {members.length > 8 && (
+                  <input
+                    className="w-full rounded-full bg-slate-100 px-4 py-2 text-sm outline-none sm:w-64 dark:bg-slate-700"
+                    placeholder="Search students"
+                    value={rosterFind}
+                    onChange={(e) => setRosterFind(e.target.value)}
+                  />
+                )}
+              </div>
               {members.length === 0 ? (
                 <p className="mt-2 text-sm text-slate-400">No students yet. Share the class code above.</p>
               ) : (
-                <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-700">
-                  {members.map((m) => (
+                <ul className="mt-4 max-h-[28rem] divide-y divide-slate-100 overflow-y-auto pr-1 dark:divide-slate-700">
+                  {members
+                    .filter((m) => !rosterFind.trim() || `${m.profiles?.full_name} ${m.profiles?.email}`.toLowerCase().includes(rosterFind.trim().toLowerCase()))
+                    .map((m) => (
                     <li key={m.student_id} className="flex items-center justify-between gap-4 py-3">
                       <div className="min-w-0">
                         <p className="truncate font-medium">{m.profiles?.full_name || '(no name yet)'}</p>

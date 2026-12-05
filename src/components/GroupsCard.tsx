@@ -140,6 +140,9 @@ function GroupEditor({
   const [leader, setLeader] = useState<string>(group?.members.find((m) => m.is_leader)?.student_id ?? '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [find, setFind] = useState('')
+  const q = find.trim().toLowerCase()
+  const listed = choices.filter((s) => picked.has(s.id) || !q || personName(s).toLowerCase().includes(q) || s.email.toLowerCase().includes(q))
 
   function toggle(id: string) {
     const next = new Set(picked)
@@ -200,8 +203,12 @@ function GroupEditor({
       {choices.length === 0 ? (
         <p className="text-sm text-slate-400">Every student already has a group.</p>
       ) : (
-        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-700 dark:border-slate-600">
-          {choices.map((s) => (
+        <>
+        {choices.length > 6 && (
+          <input className={`${inputClass} mb-2`} placeholder="Search students" value={find} onChange={(e) => setFind(e.target.value)} />
+        )}
+        <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 dark:divide-slate-700 dark:border-slate-600">
+          {listed.map((s) => (
             <li key={s.id} className="flex items-center gap-3 px-4 py-3">
               <input type="checkbox" className="h-5 w-5 accent-brand" checked={picked.has(s.id)} onChange={() => toggle(s.id)} aria-label={`Add ${personName(s)}`} />
               <div className="min-w-0 flex-1">
@@ -222,6 +229,8 @@ function GroupEditor({
             </li>
           ))}
         </ul>
+        <p className="mt-1 text-xs text-slate-400">{picked.size} picked</p>
+        </>
       )}
 
       {error && <p className="mt-4 text-sm text-flag">{error}</p>}
