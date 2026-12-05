@@ -1,0 +1,110 @@
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../auth/AuthProvider'
+import { BellIcon, ClassesIcon, FlaskLogo, MoonIcon, RequestsIcon, SunIcon } from './Icons'
+
+const nav = [
+  { to: '/', label: 'Classes', icon: ClassesIcon },
+  { to: '/requests', label: 'Requests', icon: RequestsIcon },
+]
+
+function useDarkMode() {
+  const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark)
+    localStorage.setItem('theme', dark ? 'dark' : 'light')
+  }, [dark])
+  return [dark, setDark] as const
+}
+
+export default function AppShell() {
+  const { session } = useAuth()
+  const [dark, setDark] = useDarkMode()
+  const [menuOpen, setMenuOpen] = useState(false)
+  // Roles come from the profiles table in the next step; everyone is a student for now.
+  const role = 'STUDENT'
+  const email = session?.user.email ?? ''
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 md:px-6 dark:border-slate-700 dark:bg-card-dark">
+        <div className="flex items-center gap-2">
+          <FlaskLogo />
+          <span className="font-display text-lg font-bold text-slate-800 dark:text-white">LabTrack</span>
+        </div>
+        <div className="flex items-center gap-3 md:gap-5">
+          <span className="rounded-full bg-brand px-3 py-0.5 text-xs font-bold text-white">{role}</span>
+          <button onClick={() => setDark(!dark)} className="text-slate-400 hover:text-slate-600 dark:hover:text-white" aria-label="Toggle dark mode">
+            {dark ? <SunIcon /> : <MoonIcon />}
+          </button>
+          <button className="text-slate-400 hover:text-slate-600 dark:hover:text-white" aria-label="Notifications">
+            <BellIcon />
+          </button>
+          <div className="relative">
+            <button
+              onClick={() => setMenuOpen(!menuOpen)}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200 font-semibold text-slate-600 uppercase dark:bg-slate-600 dark:text-white"
+              aria-label="Account menu"
+            >
+              {email.charAt(0)}
+            </button>
+            {menuOpen && (
+              <div className="absolute right-0 z-10 mt-2 w-56 rounded-xl bg-white p-2 shadow-lg dark:bg-card-dark">
+                <p className="truncate px-3 py-2 text-sm text-slate-500">{email}</p>
+                <button
+                  onClick={() => supabase.auth.signOut()}
+                  className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-700"
+                >
+                  Sign out
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        {/* Left icon rail on tablets and computers */}
+        <nav className="hidden w-20 shrink-0 flex-col border-r border-slate-200 bg-white pt-4 md:flex dark:border-slate-700 dark:bg-card-dark">
+          {nav.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end
+              title={label}
+              className={({ isActive }) =>
+                `flex h-14 items-center justify-center border-l-4 ${
+                  isActive ? 'border-link bg-sky-50 text-link dark:bg-slate-700' : 'border-transparent text-slate-400 hover:text-slate-600'
+                }`
+              }
+            >
+              <Icon />
+            </NavLink>
+          ))}
+        </nav>
+
+        <main className="min-w-0 flex-1 overflow-y-auto px-4 py-6 pb-24 md:px-16 md:pb-8">
+          <Outlet />
+        </main>
+      </div>
+
+      {/* Bottom bar on phones */}
+      <nav className="fixed inset-x-0 bottom-0 flex h-16 border-t border-slate-200 bg-white md:hidden dark:border-slate-700 dark:bg-card-dark">
+        {nav.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end
+            className={({ isActive }) =>
+              `flex flex-1 flex-col items-center justify-center gap-1 text-xs ${isActive ? 'text-link' : 'text-slate-400'}`
+            }
+          >
+            <Icon />
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  )
+}

@@ -1,0 +1,36 @@
+// Small inline icons so the starter needs no icon library.
+type P = { className?: string }
+const base = 'h-5 w-5'
+
+export const ClassesIcon = ({ className = base }: P) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+    <path d="M12 3 1 9l11 6 9-4.9V17h2V9L12 3Zm-6 9.2V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-3.8l-6 3.3-6-3.3Z" />
+  </svg>
+)
+export const RequestsIcon = ({ className = base }: P) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+    <path d="M9 2h6a1 1 0 0 1 1 1v1h3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3V3a1 1 0 0 1 1-1Zm1 2v2h4V4h-4Zm-2 7v2h8v-2H8Zm0 4v2h5v-2H8Z" />
+  </svg>
+)
+export const BellIcon = ({ className = base }: P) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+    <path d="M12 22a2.5 2.5 0 0 0 2.4-2h-4.8a2.5 2.5 0 0 0 2.4 2Zm7-6V11a7 7 0 0 0-5-6.7V3a2 2 0 1 0-4 0v1.3A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z" />
+  </svg>
+)
+export const MoonIcon = ({ className = base }: P) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+    <path d="M21 14.5A9 9 0 0 1 9.5 3a9 9 0 1 0 11.5 11.5Z" />
+  </svg>
+)
+export const SunIcon = ({ className = base }: P) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+    <path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0-5h0v3h0V2Zm0 17v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1m0-14.2L17 7M7 17l-2.1 2.1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+  </svg>
+)
+export const FlaskLogo = ({ className = 'h-8 w-8' }: P) => (
+  <svg viewBox="0 0 32 32" className={className} aria-hidden>
+    <rect width="32" height="32" rx="9" fill="#2ecc71" />
+    <path d="M13 7h6M14 7v6l-5.5 9.5A2 2 0 0 0 10.2 25h11.6a2 2 0 0 0 1.7-2.5L18 13V7" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M11.5 20h9" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+  </svg>
+)

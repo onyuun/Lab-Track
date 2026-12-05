@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+/* Dark mode follows a `dark` class on <html>, toggled from the top bar. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+
+  /* LabTrack palette: green actions, blue links and scores, red only for flags. */
+  --color-brand: #2ecc71;
+  --color-brand-dark: #27ae60;
+  --color-link: #2d9cdb;
+  --color-flag: #eb5757;
+  --color-page: #eef3f8;
+  --color-page-dark: #1f2633;
+  --color-card-dark: #283040;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-page font-sans text-slate-700 dark:bg-page-dark dark:text-slate-200;
+}
