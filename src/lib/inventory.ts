@@ -29,17 +29,29 @@ export async function loadItems(departmentId: number | null): Promise<InventoryI
   return (data as InventoryItem[]) ?? []
 }
 
-// Items with live counts: available = total - out now - waiting at the counter.
-export async function loadStock(departmentId: number): Promise<StockRow[]> {
-  const [items, { data: s }] = await Promise.all([
-    loadItems(departmentId),
-    supabase.rpc('inventory_stock', { p_department: departmentId }),
-  ])
-  const counts = new Map(((s as { item_id: string; out_now: number; reserved: number; lost: number }[]) ?? []).map((x) => [x.item_id, x]))
+// Live counts for the given items: available = total - out now - waiting at the counter.
+export async function withStock(items: InventoryItem[]): Promise<StockRow[]> {
+  if (!items.length) return []
+  const { data } = await supabase.rpc('inventory_stock_ids', { p_ids: items.map((i) => i.id) })
+  const counts = new Map(((data as { item_id: string; out_now: number; reserved: number; lost: number }[]) ?? []).map((x) => [x.item_id, x]))
   return items.map((i) => {
     const c = counts.get(i.id)
     const out_now = Number(c?.out_now ?? 0)
     const reserved = Number(c?.reserved ?? 0)
     return { ...i, out_now, reserved, lost: Number(c?.lost ?? 0), available: Math.max(i.total_qty - out_now - reserved, 0) }
   })
+}
+
+export type LabSummary = { department_id: number; items: number; equipment: number; components: number; not_set: number; out_now: number }
+
+export async function loadLabSummary(): Promise<LabSummary[]> {
+  const { data } = await supabase.rpc('lab_summary')
+  return ((data as LabSummary[]) ?? []).map((r) => ({
+    department_id: Number(r.department_id),
+    items: Number(r.items),
+    equipment: Number(r.equipment),
+    components: Number(r.components),
+    not_set: Number(r.not_set),
+    out_now: Number(r.out_now),
+  }))
 }

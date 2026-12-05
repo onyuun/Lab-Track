@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { loadStock, type StockRow } from '../../lib/inventory'
+import { withStock, type InventoryItem, type StockRow } from '../../lib/inventory'
 import { supabase } from '../../lib/supabase'
 import Modal, { inputClass, primaryButton } from '../Modal'
 import { personName, type IssueReport, type MaterialRequest, type Person, type RequestItem } from '../../lib/types'
@@ -249,12 +249,10 @@ function StockCheck({ items }: { items: RequestItem[] }) {
     if (!ids.length) return setStock(new Map())
     supabase
       .from('inventory_items')
-      .select('department_id')
+      .select('*')
       .in('id', ids)
-      .limit(1)
       .then(async ({ data }) => {
-        const dept = data?.[0]?.department_id
-        const rows = dept ? await loadStock(dept) : []
+        const rows = await withStock((data as InventoryItem[]) ?? [])
         setStock(new Map(rows.map((r) => [r.id, r])))
       })
   }, [items])

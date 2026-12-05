@@ -5,7 +5,6 @@ import { removePdf, uploadPdf } from '../lib/manuals'
 import type { Experiment, Material } from '../lib/types'
 import { inputClass, primaryButton } from '../components/Modal'
 import ItemPicker from '../components/ItemPicker'
-import { loadItems, type InventoryItem } from '../lib/inventory'
 
 const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
 const label = 'mb-1 block text-sm font-semibold text-slate-600 dark:text-slate-300'
@@ -28,7 +27,7 @@ export default function ExperimentEditor() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(isNew)
-  const [inventory, setInventory] = useState<InventoryItem[]>([])
+  const [deptId, setDeptId] = useState<number | null>(null)
 
   useEffect(() => {
     supabase
@@ -36,7 +35,7 @@ export default function ExperimentEditor() {
       .select('department_id')
       .eq('id', classId)
       .maybeSingle()
-      .then(({ data }) => loadItems(data?.department_id ?? null).then(setInventory))
+      .then(({ data }) => setDeptId(data?.department_id ?? null))
   }, [classId])
 
   useEffect(() => {
@@ -168,7 +167,7 @@ export default function ExperimentEditor() {
           {materials.map((m, i) => (
             <div key={i} className="flex items-center gap-2">
               <ItemPicker
-                items={inventory}
+                departmentId={deptId}
                 value={{ item_id: m.item_id ?? null, item_name: m.item_name }}
                 onChange={(v) => setMaterial(i, v)}
                 label={`Material ${i + 1}`}
