@@ -21,7 +21,7 @@ export function FlaskTile({ id, size = 'h-full w-28' }: { id: string; size?: str
   )
 }
 
-export default function ClassCard({ c }: { c: ClassRow }) {
+export default function ClassCard({ c, showTeacher = false }: { c: ClassRow; showTeacher?: boolean }) {
   return (
     <Link
       to={`/classes/${c.id}`}
@@ -35,6 +35,7 @@ export default function ClassCard({ c }: { c: ClassRow }) {
         <p className="truncate text-sm text-slate-500">
           {c.section}
           {c.schedule && ` · ${c.schedule}`}
+          {showTeacher && c.profiles && ` · ${c.profiles.full_name || c.profiles.email}`}
         </p>
       </div>
     </Link>

@@ -16,11 +16,13 @@ export default function GroupsCard({
   isOwner,
   students,
   userId,
+  readOnly = false,
 }: {
   classId: string
   isOwner: boolean
   students: Person[]
   userId: string
+  readOnly?: boolean // admin and NAS look but don't change
 }) {
   const [groups, setGroups] = useState<GroupWithPeople[] | null>(null)
   const [editing, setEditing] = useState<GroupWithPeople | 'new' | null>(null)
@@ -32,7 +34,7 @@ export default function GroupsCard({
 
   if (!groups) return <div className={`${card} h-24 animate-pulse`} />
 
-  if (!isOwner) {
+  if (!isOwner && !readOnly) {
     const mine = groups.find((g) => g.members.some((m) => m.student_id === userId))
     return (
       <section className={card}>
@@ -72,7 +74,7 @@ export default function GroupsCard({
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {groups.map((g) => (
-          <button key={g.id} onClick={() => setEditing(g)} className={`${card} text-left transition hover:shadow-md`}>
+          <button key={g.id} onClick={() => !readOnly && setEditing(g)} className={`${card} text-left ${readOnly ? 'cursor-default' : 'transition hover:shadow-md'}`}>
             <p className="font-display font-semibold text-slate-800 dark:text-white">{g.name}</p>
             {g.members.length === 0 ? (
               <p className="mt-2 text-sm text-slate-400">No members yet</p>
@@ -91,13 +93,14 @@ export default function GroupsCard({
             )}
           </button>
         ))}
-        <button
+        {readOnly && groups.length === 0 && <p className="text-sm text-slate-400">No groups yet.</p>}
+        {!readOnly && <button
           onClick={() => setEditing('new')}
           disabled={students.length === 0}
           className="flex min-h-28 items-center justify-center rounded-2xl border-4 border-dashed border-slate-300 font-display text-lg font-semibold text-slate-400 hover:border-slate-400 hover:text-slate-500 disabled:opacity-50 dark:border-slate-600"
         >
           {students.length === 0 ? 'Students join first' : '+ New group'}
-        </button>
+        </button>}
       </div>
 
       {editing && (

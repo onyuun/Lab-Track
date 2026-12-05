@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabase'
 import { removePdf, uploadPdf } from '../lib/manuals'
 import type { Experiment, Material } from '../lib/types'
 import { inputClass, primaryButton } from '../components/Modal'
+import ItemPicker from '../components/ItemPicker'
+import { loadItems, type InventoryItem } from '../lib/inventory'
 
 const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
 const label = 'mb-1 block text-sm font-semibold text-slate-600 dark:text-slate-300'
@@ -26,6 +28,16 @@ export default function ExperimentEditor() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(isNew)
+  const [inventory, setInventory] = useState<InventoryItem[]>([])
+
+  useEffect(() => {
+    supabase
+      .from('classes')
+      .select('department_id')
+      .eq('id', classId)
+      .maybeSingle()
+      .then(({ data }) => loadItems(data?.department_id ?? null).then(setInventory))
+  }, [classId])
 
   useEffect(() => {
     if (isNew) return
@@ -81,7 +93,7 @@ export default function ExperimentEditor() {
 
       const rows = materials
         .filter((m) => m.item_name.trim())
-        .map((m, i) => ({ experiment_id: experimentId, item_name: m.item_name.trim(), quantity: Math.max(1, m.quantity || 1), position: i }))
+        .map((m, i) => ({ experiment_id: experimentId, item_id: m.item_id ?? null, item_name: m.item_name.trim(), quantity: Math.max(1, m.quantity || 1), position: i }))
       if (rows.length) {
         const { error } = await supabase.from('experiment_materials').insert(rows)
         if (error) throw error
@@ -139,7 +151,7 @@ export default function ExperimentEditor() {
 
       <section className={card}>
         <h2 className="font-display font-semibold text-slate-800 dark:text-white">Materials per group</h2>
-        <p className="mb-3 text-sm text-slate-500">Each group's request starts with this list. Groups can still ask for extra items.</p>
+        <p className="mb-3 text-sm text-slate-500">Pick from the lab inventory so the NAS can track stock. Each group's request starts with this list.</p>
         <label className="mb-4 flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-700/50">
           <input type="checkbox" className="mt-0.5 h-4 w-4 accent-brand" checked={groupsChoose} onChange={(e) => setGroupsChoose(e.target.checked)} />
           <span>
@@ -155,12 +167,11 @@ export default function ExperimentEditor() {
         <div className="space-y-2">
           {materials.map((m, i) => (
             <div key={i} className="flex items-center gap-2">
-              <input
-                className={`${inputClass.replace('w-full', '')} min-w-0 flex-1`}
-                placeholder="Item, e.g. Breadboard"
-                value={m.item_name}
-                onChange={(e) => setMaterial(i, { item_name: e.target.value })}
-                aria-label={`Material ${i + 1}`}
+              <ItemPicker
+                items={inventory}
+                value={{ item_id: m.item_id ?? null, item_name: m.item_name }}
+                onChange={(v) => setMaterial(i, v)}
+                label={`Material ${i + 1}`}
               />
               <input
                 type="number"

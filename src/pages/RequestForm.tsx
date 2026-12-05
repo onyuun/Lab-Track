@@ -3,10 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { inputClass, primaryButton } from '../components/Modal'
 import type { Experiment, Material } from '../lib/types'
+import ItemPicker from '../components/ItemPicker'
+import { loadItems, type InventoryItem } from '../lib/inventory'
 
 const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
 
-type Row = { item_name: string; quantity: number; is_extra: boolean; include: boolean }
+type Row = { item_id: string | null; item_name: string; quantity: number; is_extra: boolean; include: boolean }
 
 // The group leader asks the NAS for this experiment's materials, plus any extra parts.
 export default function RequestForm() {
@@ -18,6 +20,16 @@ export default function RequestForm() {
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [inventory, setInventory] = useState<InventoryItem[]>([])
+
+  useEffect(() => {
+    supabase
+      .from('classes')
+      .select('department_id')
+      .eq('id', classId)
+      .maybeSingle()
+      .then(({ data }) => loadItems(data?.department_id ?? null).then(setInventory))
+  }, [classId])
 
   useEffect(() => {
     Promise.all([
@@ -31,8 +43,8 @@ export default function RequestForm() {
       // A second request is for extras only, so it starts empty.
       setRows(
         followUp
-          ? [{ item_name: '', quantity: 1, is_extra: true, include: true }]
-          : ((m as Material[]) ?? []).map((x) => ({ item_name: x.item_name, quantity: x.quantity, is_extra: false, include: true })),
+          ? [{ item_id: null, item_name: '', quantity: 1, is_extra: true, include: true }]
+          : ((m as Material[]) ?? []).map((x) => ({ item_id: x.item_id ?? null, item_name: x.item_name, quantity: x.quantity, is_extra: false, include: true })),
       )
     })
   }, [expId])
@@ -47,7 +59,7 @@ export default function RequestForm() {
     setError('')
     const { data, error } = await supabase.rpc('submit_request', {
       p_experiment: expId,
-      p_items: chosen.map(({ item_name, quantity, is_extra }) => ({ item_name: item_name.trim(), quantity, is_extra })),
+      p_items: chosen.map(({ item_id, item_name, quantity, is_extra }) => ({ item_id: item_id ?? '', item_name: item_name.trim(), quantity, is_extra })),
       p_note: note,
     })
     if (error) {
@@ -80,7 +92,7 @@ export default function RequestForm() {
         </p>
         {exp.groups_choose_materials && (
           <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
-            Parts depend on your design. Add the ICs your circuit needs, like “7408 IC”.
+            Parts depend on your design. Tap + Add item and pick the ICs your circuit needs from the lab's list.
           </p>
         )}
 
@@ -101,12 +113,11 @@ export default function RequestForm() {
                 aria-label={`Include ${r.item_name || 'item'}`}
               />
               {r.is_extra ? (
-                <input
-                  className={`${inputClass.replace('w-full', '')} min-w-0 flex-1`}
-                  placeholder="Item, e.g. 7408 IC"
-                  value={r.item_name}
-                  onChange={(e) => setRow(i, { item_name: e.target.value })}
-                  aria-label={`Item ${i + 1}`}
+                <ItemPicker
+                  items={inventory}
+                  value={{ item_id: r.item_id, item_name: r.item_name }}
+                  onChange={(v) => setRow(i, v)}
+                  label={`Item ${i + 1}`}
                 />
               ) : (
                 <span className="min-w-0 flex-1 break-words px-1 py-2 leading-snug">{r.item_name}</span>
@@ -136,7 +147,7 @@ export default function RequestForm() {
         </div>
         <button
           type="button"
-          onClick={() => setRows([...rows, { item_name: '', quantity: 1, is_extra: true, include: true }])}
+          onClick={() => setRows([...rows, { item_id: null, item_name: '', quantity: 1, is_extra: true, include: true }])}
           className="mt-3 text-sm font-semibold text-link"
         >
           + Add item

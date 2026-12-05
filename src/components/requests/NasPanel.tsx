@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { loadStock, type StockRow } from '../../lib/inventory'
 import { supabase } from '../../lib/supabase'
 import Modal, { inputClass, primaryButton } from '../Modal'
 import { personName, type IssueReport, type MaterialRequest, type Person, type RequestItem } from '../../lib/types'
@@ -51,6 +52,7 @@ export default function NasPanel({
     body = (
       <>
         <p className="text-sm text-slate-600 dark:text-slate-300">Check the stock for every item. Approve if you have them all, or reject and say why.</p>
+        <StockCheck items={items} />
         {noteBox('Note to the group (needed if you reject), e.g. “No 7408 ICs left, use 7400s”')}
         <div className="mt-4 flex flex-wrap gap-3">
           <button disabled={busy} onClick={() => act('approve')} className={primaryButton}>
@@ -235,5 +237,45 @@ function FlagModal({
         </div>
       </div>
     </Modal>
+  )
+}
+
+// Live stock next to what the group asked for.
+function StockCheck({ items }: { items: RequestItem[] }) {
+  const [stock, setStock] = useState<Map<string, StockRow> | null>(null)
+
+  useEffect(() => {
+    const ids = items.map((i) => i.item_id).filter((x): x is string => !!x)
+    if (!ids.length) return setStock(new Map())
+    supabase
+      .from('inventory_items')
+      .select('department_id')
+      .in('id', ids)
+      .limit(1)
+      .then(async ({ data }) => {
+        const dept = data?.[0]?.department_id
+        const rows = dept ? await loadStock(dept) : []
+        setStock(new Map(rows.map((r) => [r.id, r])))
+      })
+  }, [items])
+
+  if (!stock) return null
+  return (
+    <ul className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm dark:divide-slate-700 dark:border-slate-600">
+      {items.map((it) => {
+        const s = it.item_id ? stock.get(it.item_id) : undefined
+        const short = s && s.total_qty > 0 && it.quantity > s.available
+        return (
+          <li key={it.id} className="flex items-center justify-between gap-3 px-4 py-2">
+            <span className="min-w-0">
+              {it.item_name} <span className="text-slate-400">× {it.quantity}</span>
+            </span>
+            <span className={`shrink-0 text-xs font-semibold ${!s ? 'text-slate-400' : s.total_qty === 0 ? 'text-amber-600' : short ? 'text-flag' : 'text-brand'}`}>
+              {!s ? 'Not in inventory' : s.total_qty === 0 ? 'Stock not set' : short ? `Only ${s.available} left` : `${s.available} available`}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

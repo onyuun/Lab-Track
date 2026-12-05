@@ -4,6 +4,9 @@ import { useAuth } from './auth/AuthProvider'
 import { isStaff } from './lib/types'
 import Desk from './pages/Desk'
 import Charges from './pages/Charges'
+import Inventory from './pages/Inventory'
+import Dashboard from './pages/admin/Dashboard'
+import People from './pages/admin/People'
 import AppShell from './components/AppShell'
 import SignIn from './pages/SignIn'
 import SignUp from './pages/SignUp'
@@ -15,11 +18,12 @@ import ExperimentPage from './pages/ExperimentPage'
 import RequestForm from './pages/RequestForm'
 import RequestDetail from './pages/RequestDetail'
 
-// Lab staff start at the desk; everyone else at their classes.
+// Admins start at the dashboard, NAS at the desk, everyone else at their classes.
 function Home() {
   const { profile } = useAuth()
   if (!profile) return <p className="p-8 text-center text-slate-400">Loading…</p>
-  return <Navigate to={isStaff(profile.role) ? '/desk' : '/classes'} replace />
+  const home = profile.role === 'admin' ? '/admin' : isStaff(profile.role) ? '/desk' : '/classes'
+  return <Navigate to={home} replace />
 }
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -43,7 +47,11 @@ export default function App() {
       >
         <Route path="/" element={<Home />} />
         <Route path="/desk" element={<Desk />} />
-        <Route path="/charges" element={<Charges />} />
+        <Route path="/charges" element={<Navigate to="/admin/reports" replace />} />
+        <Route path="/admin" element={<Dashboard />} />
+        <Route path="/admin/people" element={<People />} />
+        <Route path="/admin/reports" element={<Charges />} />
+        <Route path="/inventory" element={<Inventory />} />
         <Route path="/classes" element={<Classes />} />
         <Route path="/classes/:id" element={<ClassPage />} />
         <Route path="/classes/:id/experiments/new" element={<ExperimentEditor />} />
