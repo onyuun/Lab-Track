@@ -88,6 +88,14 @@ export default function ClassPage() {
   }
 
   const active = experiments.filter((x) => !x.archived)
+  // "Next up": the soonest lab date from today on (every experiment on that date gets the tag).
+  const now = new Date()
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const nextDate = active
+    .map((x) => x.lab_date)
+    .filter((d): d is string => !!d && d >= today)
+    .sort()[0]
+  const nextUp = active.filter((x) => nextDate && x.lab_date === nextDate)
   const archivedExps = experiments.filter((x) => x.archived)
   const students = members.map((m) => ({
     id: m.student_id,
@@ -208,22 +216,38 @@ export default function ClassPage() {
           <ManualCard cls={cls} isOwner={isOwner} onChange={load} />
 
           <section>
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between gap-3">
               <h2 className="font-display text-lg font-semibold text-slate-800 dark:text-white">
                 Experiments <span className="text-slate-400">({active.length})</span>
               </h2>
+              {nextUp[0] && (
+                <Link to={`/classes/${cls.id}/experiments/${nextUp[0].id}`} className="truncate text-sm font-semibold text-link">
+                  {nextDate === today ? 'Today' : 'Next up'}: {nextUp[0].title.replace(/:.*/, '')} · {formatLabDate(nextDate!)}
+                </Link>
+              )}
             </div>
             <div className="space-y-3">
               {active.map((x, i) => {
                 const closed = isClosed(x)
+                const next = nextUp.includes(x)
                 return (
-                  <div key={x.id} className="flex items-center gap-4 rounded-2xl bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-card-dark">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-100 font-display font-bold text-link">
+                  <div
+                    key={x.id}
+                    className={`flex items-center gap-4 rounded-2xl bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-card-dark ${next ? 'ring-2 ring-brand' : ''}`}
+                  >
+                    <span
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-display font-bold ${next ? 'bg-brand text-white' : 'bg-sky-100 text-link'}`}
+                    >
                       {experimentNumber(x.title) ?? i + 1}
                     </span>
                     <Link to={`/classes/${cls.id}/experiments/${x.id}`} className="min-w-0 flex-1">
                       <p className="truncate font-display font-semibold text-slate-800 dark:text-white">{x.title}</p>
                       <p className="text-sm text-slate-500">
+                        {next && (
+                          <span className="mr-2 rounded-full bg-brand px-2 py-0.5 text-xs font-semibold text-white">
+                            {x.lab_date === today ? 'Today' : 'Next up'}
+                          </span>
+                        )}
                         {formatLabDate(x.lab_date)} · {x.experiment_materials[0]?.count ?? 0} materials
                         {closed && (
                           <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500 dark:bg-slate-700">
