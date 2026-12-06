@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import Backdrop from '../components/Backdrop'
 import ParticleField from '../components/ParticleField'
+import ThemeToggle from '../components/ThemeToggle'
 import { FlaskLogo, Wordmark } from '../components/Icons'
 
 // Public home page, shown before signing in. It tells the story of one lab day, stop by stop,
@@ -347,6 +348,7 @@ export default function Landing() {
           >
             For schools
           </a>
+          <ThemeToggle />
           <Link to="/sign-in" className="rounded-full px-5 py-2 font-semibold text-slate-600 hover:bg-white/70 dark:text-slate-200 dark:hover:bg-card-dark">
             Sign in
           </Link>
