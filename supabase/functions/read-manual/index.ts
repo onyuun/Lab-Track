@@ -11,7 +11,11 @@ const cors = {
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 
 const MAX_CHARS = 150_000 // about 40k tokens: a whole semester manual, well inside the free tier
-const MODELS = [Deno.env.get('GEMINI_MODEL'), 'gemini-flash-latest', 'gemini-2.5-flash'].filter(Boolean) as string[]
+// Tried in order. A busy (503) or retired (404) model falls through to the next one.
+const MODELS = [Deno.env.get('GEMINI_MODEL'), 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'].filter(
+  Boolean,
+) as string[]
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 const INSTRUCTIONS = `You read the text of a school laboratory manual and list its experiments.
 For each experiment give:
@@ -81,27 +85,40 @@ Deno.serve(async (req) => {
   if (text.trim().length < 50) return json({ error: 'There is no text to read in this PDF.' }, 400)
   text = text.slice(0, MAX_CHARS)
 
+  let lastStatus = 0
+  let busy = false
   for (const model of MODELS) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-      method: 'POST',
-      headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: INSTRUCTIONS }] },
-        contents: [{ role: 'user', parts: [{ text }] }],
-        generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: SCHEMA },
-      }),
-    })
-    if (r.status === 404) continue // model name retired: try the next one
-    if (r.status === 429) return json({ error: "Today's free AI limit is used up. Try again tomorrow, or use the regular reader." }, 429)
-    if (!r.ok) return json({ error: `The AI could not read this manual (error ${r.status}).` }, 502)
-    const out = await r.json()
-    const raw = out.candidates?.[0]?.content?.parts?.map((x: { text?: string }) => x.text ?? '').join('') ?? ''
-    try {
-      const parsed = JSON.parse(raw)
-      return json({ experiments: Array.isArray(parsed.experiments) ? parsed.experiments : [], model })
-    } catch {
-      return json({ error: 'The AI gave an answer LabTrack could not understand. Try again.' }, 502)
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (attempt) await sleep(2500)
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: INSTRUCTIONS }] },
+          contents: [{ role: 'user', parts: [{ text }] }],
+          generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: SCHEMA },
+        }),
+      })
+      lastStatus = r.status
+      if (!r.ok) console.error(model, r.status, (await r.text()).slice(0, 500))
+      if (r.status === 404) break // model name retired: next model
+      if (r.status === 503 || r.status === 500 || r.status === 504) {
+        busy = true
+        continue // Google is overloaded: wait and retry, then try the next model
+      }
+      if (r.status === 429) break // this model's free quota is used up: next model has its own
+      if (!r.ok) return json({ error: `The AI could not read this manual (error ${r.status}).` }, 502)
+      const out = await r.json()
+      const raw = out.candidates?.[0]?.content?.parts?.map((x: { text?: string }) => x.text ?? '').join('') ?? ''
+      try {
+        const parsed = JSON.parse(raw)
+        return json({ experiments: Array.isArray(parsed.experiments) ? parsed.experiments : [], model })
+      } catch {
+        return json({ error: 'The AI gave an answer LabTrack could not understand. Try again.' }, 502)
+      }
     }
   }
+  if (busy) return json({ error: "Google's free AI is busy right now. Wait a minute and press Read with AI again." }, 503)
+  if (lastStatus === 429) return json({ error: "Today's free AI limit is used up. Try again tomorrow, or use the regular reader." }, 429)
   return json({ error: 'No Gemini model is available for this key.' }, 502)
 })
