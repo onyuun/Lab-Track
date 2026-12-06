@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import Avatar from './Avatar'
 import Backdrop from './Backdrop'
@@ -6,7 +6,8 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { ROLE_COLOR, ROLE_LABEL } from '../lib/types'
 import NotificationBell from './NotificationBell'
-import { HistoryIcon, BoxIcon, ChargesIcon, ClassesIcon, DashboardIcon, DeskIcon, PeopleIcon, FlaskLogo, Wordmark, MoonIcon, RequestsIcon, SunIcon } from './Icons'
+import ThemeToggle from './ThemeToggle'
+import { HistoryIcon, BoxIcon, ChargesIcon, ClassesIcon, DashboardIcon, DeskIcon, PeopleIcon, FlaskLogo, Wordmark, RequestsIcon } from './Icons'
 
 const studentNav = [
   { to: '/classes', label: 'Classes', icon: ClassesIcon },
@@ -28,18 +29,8 @@ const adminNav = [
   { to: '/admin/audit', label: 'Activity log', icon: HistoryIcon },
 ]
 
-function useDarkMode() {
-  const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark)
-    localStorage.setItem('theme', dark ? 'dark' : 'light')
-  }, [dark])
-  return [dark, setDark] as const
-}
-
 export default function AppShell() {
   const { session, profile } = useAuth()
-  const [dark, setDark] = useDarkMode()
   const [menuOpen, setMenuOpen] = useState(false)
   const location = useLocation()
   const role = profile?.role ?? 'student'
@@ -56,9 +47,7 @@ export default function AppShell() {
         </div>
         <div className="flex items-center gap-1.5 md:gap-3">
           <span className={`mr-1 rounded-full px-3 py-0.5 text-xs font-bold text-white ${ROLE_COLOR[role]}`}>{ROLE_LABEL[role]}</span>
-          <button onClick={() => setDark(!dark)} className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-white" aria-label="Toggle dark mode">
-            {dark ? <SunIcon /> : <MoonIcon />}
-          </button>
+          <ThemeToggle />
           <NotificationBell userId={session?.user.id ?? ''} />
           <div className="relative ml-1 flex">
             <button onClick={() => setMenuOpen(!menuOpen)} className="flex rounded-full" aria-label="Account menu">
@@ -89,7 +78,10 @@ export default function AppShell() {
 
       <div className="flex min-h-0 flex-1">
         {/* Left icon rail on tablets and computers */}
-        <nav aria-label="Main" className="hidden w-20 shrink-0 flex-col border-r border-slate-200 bg-white pt-4 md:flex dark:border-slate-700 dark:bg-card-dark">
+        <nav
+          aria-label="Main"
+          className="hidden w-20 shrink-0 flex-col border-r border-slate-200 bg-white pt-4 md:flex dark:border-slate-700 dark:bg-card-dark"
+        >
           {nav.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
@@ -110,8 +102,8 @@ export default function AppShell() {
         <main className="min-w-0 flex-1 overflow-y-auto px-4 py-6 pb-24 md:px-16 md:pb-8">
           {profile?.requested_role && profile.role === 'student' && (
             <p className="mx-auto mb-6 max-w-6xl rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-slate-700 dark:text-amber-200">
-              Your {profile.requested_role === 'faculty' ? 'Teacher' : 'NAS'} request is waiting for a lab admin to approve it. Until
-              then you see the student pages.
+              Your {profile.requested_role === 'faculty' ? 'Teacher' : 'NAS'} request is waiting for a lab admin to approve it. Until then you see the student
+              pages.
             </p>
           )}
           <div key={location.pathname} className="animate-rise">
@@ -127,9 +119,7 @@ export default function AppShell() {
             key={to}
             end={to === '/admin'}
             to={to}
-            className={({ isActive }) =>
-              `flex flex-1 flex-col items-center justify-center gap-1 text-xs ${isActive ? 'text-link' : 'text-slate-400'}`
-            }
+            className={({ isActive }) => `flex flex-1 flex-col items-center justify-center gap-1 text-xs ${isActive ? 'text-link' : 'text-slate-400'}`}
           >
             <Icon />
             {label}
