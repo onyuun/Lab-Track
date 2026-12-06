@@ -56,7 +56,9 @@ export default function NasPanel({
     const { error } = await supabase.rpc('nas_release', {
       p_request: req.id,
       p_due_at: d.toISOString(),
-      p_tags: Object.entries(tags).map(([id, t]) => ({ id, tags: t.trim() })).filter((x) => x.tags),
+      p_tags: Object.entries(tags)
+        .map(([id, t]) => ({ id, tags: t.trim() }))
+        .filter((x) => x.tags),
     })
     setBusy(false)
     if (error) setError(error.message)
@@ -132,7 +134,12 @@ export default function NasPanel({
                   <span className="w-40 shrink-0 truncate">
                     {i.item_name} × {i.quantity}
                   </span>
-                  <input className={inputClass} placeholder="e.g. DT-03, DT-04" value={tags[i.id] ?? ''} onChange={(e) => setTags({ ...tags, [i.id]: e.target.value })} />
+                  <input
+                    className={inputClass}
+                    placeholder="e.g. DT-03, DT-04"
+                    value={tags[i.id] ?? ''}
+                    onChange={(e) => setTags({ ...tags, [i.id]: e.target.value })}
+                  />
                 </label>
               ))}
           </div>
@@ -163,8 +170,7 @@ export default function NasPanel({
         </p>
         {open.length > 0 && (
           <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
-            The group reported {open.length} problem{open.length > 1 ? 's' : ''}. Tap {open.length > 1 ? 'each one' : 'it'} above once you've
-            given the group a replacement.
+            The group reported {open.length} problem{open.length > 1 ? 's' : ''}. Tap {open.length > 1 ? 'each one' : 'it'} above to settle it.
           </p>
         )}
         <div className="mt-4">
@@ -178,13 +184,12 @@ export default function NasPanel({
     body = (
       <>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          Check every item. If all are complete and working, clear it and give back the ID. If something is missing or damaged, record it
-          and the admin will handle the charge.
+          Check every item. If all are complete and working, clear it and give back the ID. If something is missing or damaged, record it and the admin will
+          handle the charge.
         </p>
         {open.length > 0 && (
           <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-900/20 dark:text-red-200">
-            {open.length} reported problem{open.length > 1 ? 's are' : ' is'} still open. Tap {open.length > 1 ? 'each one' : 'it'} above once you've
-            replaced it.
+            {open.length} reported problem{open.length > 1 ? 's are' : ' is'} still open. Tap {open.length > 1 ? 'each one' : 'it'} above to settle it.
           </p>
         )}
         {noteBox('Note (optional)')}
@@ -207,14 +212,7 @@ export default function NasPanel({
       {body}
       {error && <p className="mt-3 text-sm text-flag">{error}</p>}
       {flagging && (
-        <FlagModal
-          items={items}
-          reports={open}
-          busy={busy}
-          error={error}
-          onClose={() => setFlagging(false)}
-          onSubmit={(rows) => act('flag', rows)}
-        />
+        <FlagModal items={items} reports={open} busy={busy} error={error} onClose={() => setFlagging(false)} onSubmit={(rows) => act('flag', rows)} />
       )}
     </section>
   )
@@ -248,12 +246,22 @@ function FlagModal({
         {rows.map((r, i) => (
           <div key={i} className="space-y-2 rounded-xl border border-slate-200 p-4 dark:border-slate-600">
             <div className="flex gap-2">
-              <select className={`${inputClass.replace('w-full', '')} min-w-0 flex-1`} value={r.item_name} onChange={(e) => setRow(i, { item_name: e.target.value })} aria-label="Item">
+              <select
+                className={`${inputClass.replace('w-full', '')} min-w-0 flex-1`}
+                value={r.item_name}
+                onChange={(e) => setRow(i, { item_name: e.target.value })}
+                aria-label="Item"
+              >
                 {[...new Set([...items.map((x) => x.item_name), r.item_name])].filter(Boolean).map((n) => (
                   <option key={n}>{n}</option>
                 ))}
               </select>
-              <button type="button" onClick={() => setRows(rows.filter((_, j) => j !== i))} className="w-9 shrink-0 text-slate-400 hover:text-flag" aria-label="Remove">
+              <button
+                type="button"
+                onClick={() => setRows(rows.filter((_, j) => j !== i))}
+                className="w-9 shrink-0 text-slate-400 hover:text-flag"
+                aria-label="Remove"
+              >
                 ✕
               </button>
             </div>
@@ -271,7 +279,13 @@ function FlagModal({
             </div>
             <label className="block text-xs font-semibold text-slate-500">
               How many
-              <input type="number" min={1} className={`${inputClass} mt-1 !w-24 text-center`} value={r.quantity} onChange={(e) => setRow(i, { quantity: Number(e.target.value) })} />
+              <input
+                type="number"
+                min={1}
+                className={`${inputClass} mt-1 !w-24 text-center`}
+                value={r.quantity}
+                onChange={(e) => setRow(i, { quantity: Number(e.target.value) })}
+              />
             </label>
             <input className={inputClass} placeholder="What's wrong, e.g. pin 7 broken" value={r.note} onChange={(e) => setRow(i, { note: e.target.value })} />
           </div>
@@ -325,7 +339,9 @@ function StockCheck({ items }: { items: RequestItem[] }) {
             <span className="min-w-0">
               {it.item_name} <span className="text-slate-400">× {it.quantity}</span>
             </span>
-            <span className={`shrink-0 text-xs font-semibold ${!s ? 'text-slate-400' : s.total_qty === 0 ? 'text-amber-600' : short ? 'text-flag' : 'text-brand'}`}>
+            <span
+              className={`shrink-0 text-xs font-semibold ${!s ? 'text-slate-400' : s.total_qty === 0 ? 'text-amber-600' : short ? 'text-flag' : 'text-brand'}`}
+            >
               {!s ? 'Not in inventory' : s.total_qty === 0 ? 'Stock not set' : short ? `Only ${s.available} left` : `${s.available} available`}
             </span>
           </li>

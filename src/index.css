@@ -1,11 +1,11 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 /* Dark mode follows a `dark` class on <html>, toggled from the top bar. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Montserrat', ui-sans-serif, system-ui, sans-serif;
 
   /* LabTrack palette: pastel blue. Strong blue for buttons (readable white text),
      soft blues for backgrounds, red only for flags. */
@@ -105,5 +105,99 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Tracky the owl (src/components/Owl.tsx) */
+.owl-bob {
+  animation: owl-bob 3.2s ease-in-out infinite;
+}
+.owl-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: owl-blink 4.5s infinite;
+}
+.owl-swirl {
+  transform-origin: 152px 122px;
+  animation: owl-swirl 3.2s ease-in-out infinite;
+}
+.owl-flap {
+  transform-origin: 50px 106px;
+  animation: owl-flap 3.2s ease-in-out infinite;
+}
+.owl-bubble {
+  opacity: 0;
+  animation: owl-bubble 2.2s ease-out infinite;
+}
+@keyframes owl-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes owl-blink {
+  0%,
+  90%,
+  100% {
+    transform: scaleY(1);
+  }
+  93%,
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes owl-swirl {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-7deg);
+  }
+  60% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes owl-flap {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes owl-bubble {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.6);
+  }
+  20% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(6px, -26px) scale(1.2);
+  }
+}
+/* A happy hop when Tracky is tapped */
+.owl-hop {
+  animation: owl-hop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes owl-hop {
+  0% {
+    transform: translateY(0) rotate(0);
+  }
+  35% {
+    transform: translateY(-18px) rotate(-6deg);
+  }
+  70% {
+    transform: translateY(0) rotate(4deg);
+  }
+  100% {
+    transform: translateY(0) rotate(0);
   }
 }
