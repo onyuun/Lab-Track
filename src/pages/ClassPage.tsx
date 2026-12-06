@@ -54,6 +54,10 @@ export default function ClassPage() {
         : []
   const tab = (tabs.find((x) => x.t === params.get('tab'))?.t ?? 'overview') as Tab
 
+  const [done, setDone] = useState<{ experiment_id: string; group_id: string }[]>([])
+  const [groupCount, setGroupCount] = useState(0)
+  const [myGroup, setMyGroup] = useState<string | null>(null)
+
   const load = useCallback(async () => {
     const { data } = await supabase.from('classes').select('*').eq('id', id).maybeSingle()
     setCls(data as ClassRow | null)
@@ -64,9 +68,22 @@ export default function ClassPage() {
       supabase.from('experiments').select('*, experiment_materials(count)').eq('class_id', id).order('created_at'),
     ])
     setExperiments(sortExperiments((e as typeof experiments) ?? []))
+    const [{ data: dn }, { count: gc }, { data: mine }] = await Promise.all([
+      supabase.from('experiment_done').select('experiment_id, group_id').eq('class_id', id),
+      supabase.from('groups').select('id', { count: 'exact', head: true }).eq('class_id', id),
+      supabase
+        .from('group_members')
+        .select('group_id')
+        .eq('class_id', id)
+        .eq('student_id', session?.user.id ?? '')
+        .maybeSingle(),
+    ])
+    setDone((dn as { experiment_id: string; group_id: string }[]) ?? [])
+    setGroupCount(gc ?? 0)
+    setMyGroup((mine as { group_id: string } | null)?.group_id ?? null)
     setTeacher(t)
     setMembers((m as unknown as Member[]) ?? [])
-  }, [id])
+  }, [id, session?.user.id])
 
   useEffect(() => {
     load()
@@ -93,11 +110,14 @@ export default function ClassPage() {
   // "Next up": the soonest lab date from today on (every experiment on that date gets the tag).
   const now = new Date()
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const doneByMe = (expId: string) => !!myGroup && done.some((d) => d.experiment_id === expId && d.group_id === myGroup)
+  const doneCount = (expId: string) => done.filter((d) => d.experiment_id === expId).length
   const nextDate = active
+    .filter((x) => !doneByMe(x.id))
     .map((x) => x.lab_date)
     .filter((d): d is string => !!d && d >= today)
     .sort()[0]
-  const nextUp = active.filter((x) => nextDate && x.lab_date === nextDate)
+  const nextUp = active.filter((x) => nextDate && x.lab_date === nextDate && !doneByMe(x.id))
   const archivedExps = experiments.filter((x) => x.archived)
   const students = members.map((m) => ({
     id: m.student_id,
@@ -248,13 +268,15 @@ export default function ClassPage() {
               {active.map((x, i) => {
                 const closed = isClosed(x)
                 const next = nextUp.includes(x)
+                const mineDone = doneByMe(x.id)
+                const nDone = doneCount(x.id)
                 return (
                   <div
                     key={x.id}
                     className={`flex items-center gap-4 rounded-2xl bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-card-dark ${next ? 'ring-2 ring-brand' : ''}`}
                   >
                     <span
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-display font-bold ${next ? 'bg-brand text-white' : 'bg-sky-100 text-link'}`}
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-display font-bold ${mineDone ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' : next ? 'bg-brand text-white' : 'bg-sky-100 text-link'}`}
                     >
                       {experimentNumber(x.title) ?? i + 1}
                     </span>
@@ -266,7 +288,17 @@ export default function ClassPage() {
                             {x.lab_date === today ? 'Today' : 'Next up'}
                           </span>
                         )}
+                        {mineDone && (
+                          <span className="mr-2 rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-900/40 dark:text-green-200">
+                            Done
+                          </span>
+                        )}
                         {formatLabDate(x.lab_date)} · {x.experiment_materials[0]?.count ?? 0} materials
+                        {(isOwner || overseer) && groupCount > 0 && nDone > 0 && (
+                          <span className="ml-2 rounded-full bg-green-100 px-2 py-0.5 text-xs font-semibold text-green-800 dark:bg-green-900/40 dark:text-green-200">
+                            ✓ {nDone} of {groupCount} groups done
+                          </span>
+                        )}
                         {closed && (
                           <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500 dark:bg-slate-700">
                             Requests closed
