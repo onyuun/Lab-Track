@@ -1,3 +1,4 @@
+import Owl from './Owl'
 // Small inline icons so the starter needs no icon library.
 type P = { className?: string }
 const base = 'h-5 w-5'
@@ -24,23 +25,17 @@ export const MoonIcon = ({ className = base }: P) => (
 )
 export const SunIcon = ({ className = base }: P) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
-    <path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0-5h0v3h0V2Zm0 17v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1m0-14.2L17 7M7 17l-2.1 2.1" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    <path
+      d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0-5h0v3h0V2Zm0 17v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1m0-14.2L17 7M7 17l-2.1 2.1"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    />
   </svg>
 )
 // LabTrack mark: a flask whose liquid line is a check, on a soft blue tile.
-export const FlaskLogo = ({ className = 'h-8 w-8' }: P) => (
-  <svg viewBox="0 0 40 40" className={className} aria-hidden>
-    <defs>
-      <linearGradient id="lt-bg" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#8db8ff" />
-        <stop offset="1" stopColor="#4a7ce8" />
-      </linearGradient>
-    </defs>
-    <rect width="40" height="40" rx="12" fill="url(#lt-bg)" />
-    <path d="M16 9h8M17.5 9v8.2L11 28.6A2.6 2.6 0 0 0 13.3 32.5h13.4a2.6 2.6 0 0 0 2.3-3.9L22.5 17.2V9" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="m15.5 26 3 3 6-6.5" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-)
+// The logo is Tracky the owl; he blinks now and then.
+export const FlaskLogo = ({ className = 'h-8 w-8' }: P) => <Owl className={className} blink />
 
 // "Lab" strong, "Track" in brand blue.
 export const Wordmark = ({ className = 'text-lg' }: { className?: string }) => (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useLive } from '../lib/live'
@@ -8,6 +8,7 @@ import StatusPill from '../components/requests/StatusPill'
 import NasPanel from '../components/requests/NasPanel'
 import RequestQr from '../components/requests/RequestQr'
 import ReportCard, { ResolveModal } from '../components/requests/ReportCard'
+import { uploadReportPhoto } from '../lib/reportPhoto'
 import {
   isStaff,
   peso,
@@ -21,6 +22,7 @@ import {
   type RequestItem,
   type RequestStatus,
   isOverdue,
+  pickupDeadline,
   timeOf,
 } from '../lib/types'
 
@@ -47,7 +49,9 @@ function Timeline({ status }: { status: RequestStatus }) {
     <ol className="mt-5 grid grid-cols-5 gap-1 text-center text-xs">
       {STEPS.map((s, i) => (
         <li key={s.label}>
-          <div className={`mb-1.5 h-1.5 rounded-full ${i <= at ? (status === 'flagged' && i === 4 ? 'bg-flag' : 'bg-brand') : 'bg-slate-200 dark:bg-slate-600'}`} />
+          <div
+            className={`mb-1.5 h-1.5 rounded-full ${i <= at ? (status === 'flagged' && i === 4 ? 'bg-flag' : 'bg-brand') : 'bg-slate-200 dark:bg-slate-600'}`}
+          />
           <span className={i <= at ? 'font-semibold text-slate-700 dark:text-slate-200' : 'text-slate-400'}>{s.label}</span>
         </li>
       ))}
@@ -69,6 +73,11 @@ export default function RequestDetail() {
   const [reporting, setReporting] = useState(false)
   const [resolving, setResolving] = useState<IssueReport | null>(null)
   const [error, setError] = useState('')
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 20000)
+    return () => clearInterval(t)
+  }, [])
 
   const load = useCallback(async () => {
     const { data: r } = await supabase
@@ -81,7 +90,12 @@ export default function RequestDetail() {
     const [{ data: it }, { data: rep }, { data: mem }, { data: fnd }] = await Promise.all([
       supabase.from('request_items').select('*').eq('request_id', requestId).order('position'),
       supabase.from('issue_reports').select('*').eq('request_id', requestId).order('created_at'),
-      supabase.from('group_members').select('is_leader').eq('group_id', r.group_id).eq('student_id', me ?? '').maybeSingle(),
+      supabase
+        .from('group_members')
+        .select('is_leader')
+        .eq('group_id', r.group_id)
+        .eq('student_id', me ?? '')
+        .maybeSingle(),
       supabase.from('request_findings').select('*').eq('request_id', requestId).order('created_at'),
     ])
     setFindings((fnd as Finding[]) ?? [])
@@ -89,7 +103,7 @@ export default function RequestDetail() {
     const reps = (rep as IssueReport[]) ?? []
     setReports(reps)
     setMyRole({ member: !!mem, leader: !!mem?.is_leader })
-    const ids = [...new Set([r.requested_by, ...reps.map((x) => x.reported_by)])]
+    const ids = [...new Set([r.requested_by, ...reps.map((x) => x.reported_by), ...(r.pickup_checked_by ? [r.pickup_checked_by] : [])])]
     const { data: p } = await supabase.from('profiles').select('id, full_name, email, id_number').in('id', ids)
     setPeople(new Map(((p as Person[]) ?? []).map((x) => [x.id, x])))
   }, [requestId, me])
@@ -118,6 +132,15 @@ export default function RequestDetail() {
     )
 
   const canReport = myRole.member && ['approved', 'released', 'returned'].includes(req.status)
+  const deadline = pickupDeadline(req)
+  const pickupOpen = req.status === 'approved' || (req.status === 'released' && !req.pickup_checked_at && !!deadline && deadline.getTime() > now)
+
+  async function confirmPickup() {
+    setError('')
+    const { error } = await supabase.rpc('confirm_pickup', { p_request: requestId })
+    if (error) setError(error.message)
+    load()
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -144,14 +167,14 @@ export default function RequestDetail() {
           <StatusPill status={req.status} />
         </div>
         {req.status === 'released' && req.due_at && (
-          <p className={`mt-3 rounded-xl p-3 text-sm font-semibold ${isOverdue(req) ? 'bg-red-50 text-flag dark:bg-red-900/20' : 'bg-sky-50 text-sky-800 dark:bg-sky-900/30 dark:text-sky-200'}`}>
+          <p
+            className={`mt-3 rounded-xl p-3 text-sm font-semibold ${isOverdue(req) ? 'bg-red-50 text-flag dark:bg-red-900/20' : 'bg-sky-50 text-sky-800 dark:bg-sky-900/30 dark:text-sky-200'}`}
+          >
             {isOverdue(req) ? `Overdue: everything was due back at ${timeOf(req.due_at)}.` : `Return everything to the lab desk by ${timeOf(req.due_at)}.`}
           </p>
         )}
         <Timeline status={req.status} />
-        {!staff && (
-          <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-700 dark:text-slate-200">{STATUS_HINT[req.status]}</p>
-        )}
+        {!staff && <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-700 dark:text-slate-200">{STATUS_HINT[req.status]}</p>}
         {req.staff_note && (
           <div className="mt-4 flex gap-3 rounded-xl border-l-4 border-amber-400 bg-amber-50 p-4 dark:bg-amber-900/20">
             <span className="text-xl" aria-hidden>
@@ -170,6 +193,28 @@ export default function RequestDetail() {
         )}
         {req.id_returned && <p className="mt-3 text-sm text-slate-500">School ID given back.</p>}
       </section>
+
+      {req.status === 'released' && myRole.member && pickupOpen && deadline && (
+        <section className="rounded-2xl border-2 border-brand bg-brand-soft p-5 dark:bg-brand/15">
+          <h2 className="font-display text-lg font-semibold text-slate-800 dark:text-white">Check every item now</h2>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+            Anything missing or broken? Report it before {timeOf(deadline.toISOString())}. After that, problems count as happening during use.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {myRole.leader && (
+              <button onClick={confirmPickup} className={primaryButton}>
+                ✓ Everything's OK
+              </button>
+            )}
+            <button
+              onClick={() => setReporting(true)}
+              className="rounded-full border-2 border-flag px-4 py-1.5 text-sm font-semibold text-flag hover:bg-red-50 dark:hover:bg-slate-700"
+            >
+              Report a problem
+            </button>
+          </div>
+        </section>
+      )}
 
       {myRole.member && ['submitted', 'approved', 'released', 'returned'].includes(req.status) && <RequestQr id={req.id} />}
 
@@ -211,13 +256,25 @@ export default function RequestDetail() {
 
       <section className={card}>
         <h2 className="mb-3 font-display font-semibold text-slate-800 dark:text-white">Items ({items.length})</h2>
+        {req.pickup_checked_at ? (
+          <p className="-mt-1 mb-3 text-sm text-green-700 dark:text-green-300">
+            ✓ Checked at pickup by {personName(people.get(req.pickup_checked_by ?? ''))}, {formatWhen(req.pickup_checked_at)}
+          </p>
+        ) : (
+          req.released_at &&
+          !pickupOpen && <p className="-mt-1 mb-3 text-sm text-slate-500">Pickup check time ended {deadline && timeOf(deadline.toISOString())}.</p>
+        )}
         <ul className="divide-y divide-slate-100 dark:divide-slate-700">
           {items.map((it) => (
             <li key={it.id} className="flex items-center justify-between gap-3 py-2">
               <span className="min-w-0">
                 {it.item_name}
                 {it.asset_tags && <span className="ml-2 text-sm text-slate-500">({it.asset_tags})</span>}
-                {it.is_extra && <span className="ml-2 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">Extra</span>}
+                {it.is_extra && (
+                  <span className="ml-2 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">
+                    Extra
+                  </span>
+                )}
               </span>
               <span className="font-semibold text-slate-500">× {it.quantity}</span>
             </li>
@@ -235,7 +292,10 @@ export default function RequestDetail() {
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="font-display font-semibold text-slate-800 dark:text-white">Problems reported</h2>
             {canReport && (
-              <button onClick={() => setReporting(true)} className="rounded-full border-2 border-flag px-4 py-1.5 text-sm font-semibold text-flag hover:bg-red-50 dark:hover:bg-slate-700">
+              <button
+                onClick={() => setReporting(true)}
+                className="rounded-full border-2 border-flag px-4 py-1.5 text-sm font-semibold text-flag hover:bg-red-50 dark:hover:bg-slate-700"
+              >
                 Report a problem
               </button>
             )}
@@ -250,7 +310,9 @@ export default function RequestDetail() {
                     report={r}
                     reporter={personName(people.get(r.reported_by))}
                     charge={findings.find((f) => f.report_id === r.id)?.charge}
-                    onOpen={profile?.role === 'nas' && !r.resolution && ['approved', 'released', 'returned'].includes(req.status) ? () => setResolving(r) : undefined}
+                    onOpen={
+                      profile?.role === 'nas' && !r.resolution && ['approved', 'released', 'returned'].includes(req.status) ? () => setResolving(r) : undefined
+                    }
                   />
                 </li>
               ))}
@@ -259,14 +321,15 @@ export default function RequestDetail() {
         </section>
       )}
 
-      {profile?.role === 'nas' && (
-        <NasPanel req={req} leader={people.get(req.requested_by)} items={items} reports={reports} onDone={load} />
-      )}
+      {profile?.role === 'nas' && <NasPanel req={req} leader={people.get(req.requested_by)} items={items} reports={reports} onDone={load} />}
 
       {error && <p className="text-sm text-flag">{error}</p>}
       {myRole.leader && req.status === 'submitted' && (
         <div className="flex justify-end">
-          <button onClick={cancel} className="rounded-full border border-slate-300 px-4 py-1.5 text-sm font-semibold text-slate-600 hover:border-flag hover:text-flag dark:border-slate-600 dark:text-slate-300">
+          <button
+            onClick={cancel}
+            className="rounded-full border border-slate-300 px-4 py-1.5 text-sm font-semibold text-slate-600 hover:border-flag hover:text-flag dark:border-slate-600 dark:text-slate-300"
+          >
             Cancel request
           </button>
         </div>
@@ -288,6 +351,7 @@ export default function RequestDetail() {
         <ReportModal
           requestId={requestId}
           items={items}
+          atPickup={pickupOpen}
           onClose={() => setReporting(false)}
           onDone={() => {
             setReporting(false)
@@ -299,7 +363,22 @@ export default function RequestDetail() {
   )
 }
 
-function ReportModal({ requestId, items, onClose, onDone }: { requestId: string; items: RequestItem[]; onClose: () => void; onDone: () => void }) {
+function ReportModal({
+  requestId,
+  items,
+  atPickup,
+  onClose,
+  onDone,
+}: {
+  requestId: string
+  items: RequestItem[]
+  atPickup: boolean
+  onClose: () => void
+  onDone: () => void
+}) {
+  const [photo, setPhoto] = useState<File | null>(null)
+  const preview = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo])
+  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview])
   const [item, setItem] = useState(items[0]?.item_name ?? '')
   const [other, setOther] = useState('')
   const [kind, setKind] = useState<'broken' | 'missing'>('broken')
@@ -311,11 +390,16 @@ function ReportModal({ requestId, items, onClose, onDone }: { requestId: string;
   async function submit(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
-    const { error } = await supabase.from('issue_reports').insert({ request_id: requestId, item_name: name, kind, details: details.trim() })
-    if (error) {
-      setError(error.message)
+    setError('')
+    try {
+      const photo_path = photo ? await uploadReportPhoto(requestId, photo) : null
+      const { error } = await supabase.from('issue_reports').insert({ request_id: requestId, item_name: name, kind, details: details.trim(), photo_path })
+      if (error) throw new Error(error.message)
+      onDone()
+    } catch (e) {
+      setError((e as Error).message)
       setBusy(false)
-    } else onDone()
+    }
   }
 
   return (
@@ -333,7 +417,9 @@ function ReportModal({ requestId, items, onClose, onDone }: { requestId: string;
             ))}
             <option value="__other">Something else…</option>
           </select>
-          {item === '__other' && <input className={`${inputClass} mt-2`} placeholder="Item name" value={other} onChange={(e) => setOther(e.target.value)} required />}
+          {item === '__other' && (
+            <input className={`${inputClass} mt-2`} placeholder="Item name" value={other} onChange={(e) => setOther(e.target.value)} required />
+          )}
         </div>
         <div className="flex gap-2">
           {(['broken', 'missing'] as const).map((k) => (
@@ -348,14 +434,40 @@ function ReportModal({ requestId, items, onClose, onDone }: { requestId: string;
           ))}
         </div>
         <div>
+          <span className="mb-1 block text-sm font-semibold text-slate-600 dark:text-slate-300">Photo{kind === 'broken' ? '' : ' (optional)'}</span>
+          <label className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-slate-300 p-3 text-sm text-slate-500 hover:border-brand dark:border-slate-600">
+            {preview ? (
+              <img src={preview} alt="" className="h-16 w-16 rounded-lg object-cover" />
+            ) : (
+              <span className="text-2xl" aria-hidden>
+                📷
+              </span>
+            )}
+            <span className="font-semibold text-link">{photo ? 'Change photo' : 'Take or choose a photo'}</span>
+            <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
+          </label>
+        </div>
+        <div>
           <label className="mb-1 block text-sm font-semibold text-slate-600 dark:text-slate-300" htmlFor="rdetails">
             What happened? (optional)
           </label>
-          <textarea id="rdetails" rows={3} className={inputClass} placeholder="e.g. Pin 7 was already bent when we got it" value={details} onChange={(e) => setDetails(e.target.value)} />
+          <textarea
+            id="rdetails"
+            rows={3}
+            className={inputClass}
+            placeholder="e.g. Pin 7 was already bent when we got it"
+            value={details}
+            onChange={(e) => setDetails(e.target.value)}
+          />
         </div>
+        <p
+          className={`rounded-xl p-3 text-sm ${atPickup ? 'bg-sky-50 text-sky-800 dark:bg-sky-900/30 dark:text-sky-200' : 'bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:text-amber-200'}`}
+        >
+          {atPickup ? 'Reported at pickup: your group won’t be charged.' : 'Reported during use: the NAS checks whether your group is at fault.'}
+        </p>
         {error && <p className="text-sm text-flag">{error}</p>}
         <div className="flex justify-end">
-          <button type="submit" disabled={busy || !name} className={primaryButton}>
+          <button type="submit" disabled={busy || !name || (kind === 'broken' && !photo)} className={primaryButton}>
             {busy ? 'Sending…' : 'Send report'}
           </button>
         </div>
