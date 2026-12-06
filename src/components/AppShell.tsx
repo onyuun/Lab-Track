@@ -7,7 +7,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { ROLE_COLOR, ROLE_LABEL } from '../lib/types'
 import NotificationBell from './NotificationBell'
 import ThemeToggle from './ThemeToggle'
-import { HistoryIcon, BoxIcon, ChargesIcon, ClassesIcon, DashboardIcon, DeskIcon, PeopleIcon, FlaskLogo, Wordmark, RequestsIcon } from './Icons'
+import { ClockIcon, HistoryIcon, BoxIcon, ChargesIcon, ClassesIcon, DashboardIcon, DeskIcon, PeopleIcon, FlaskLogo, Wordmark, RequestsIcon } from './Icons'
 
 const studentNav = [
   { to: '/classes', label: 'Classes', icon: ClassesIcon },
@@ -18,6 +18,7 @@ const nasNav = [
   { to: '/inventory', label: 'Inventory', icon: BoxIcon },
   { to: '/admin/reports', label: 'Reports', icon: ChargesIcon },
   { to: '/classes', label: 'Classes', icon: ClassesIcon },
+  { to: '/schedule', label: 'Schedule', icon: ClockIcon },
 ]
 const adminNav = [
   { to: '/admin', label: 'Dashboard', icon: DashboardIcon },
@@ -26,6 +27,7 @@ const adminNav = [
   { to: '/inventory', label: 'Inventory', icon: BoxIcon },
   { to: '/admin/reports', label: 'Reports', icon: ChargesIcon },
   { to: '/desk', label: 'Lab desk', icon: DeskIcon },
+  { to: '/schedule', label: 'NAS schedule', icon: ClockIcon },
   { to: '/admin/audit', label: 'Activity log', icon: HistoryIcon },
 ]
 

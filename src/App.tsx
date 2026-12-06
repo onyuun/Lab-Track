@@ -9,6 +9,7 @@ import Dashboard from './pages/admin/Dashboard'
 import People from './pages/admin/People'
 import ItemHistory from './pages/ItemHistory'
 import Audit from './pages/admin/Audit'
+import Duty from './pages/admin/Duty'
 import AppShell from './components/AppShell'
 import SignIn from './pages/SignIn'
 import Landing from './pages/Landing'
@@ -67,6 +68,7 @@ export default function App() {
         <Route path="/admin" element={<Dashboard />} />
         <Route path="/admin/people" element={<People />} />
         <Route path="/admin/audit" element={<Audit />} />
+        <Route path="/schedule" element={<Duty />} />
         <Route path="/admin/reports" element={<Charges />} />
         <Route path="/inventory" element={<Inventory />} />
         <Route path="/inventory/:lab" element={<LabInventory />} />

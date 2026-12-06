@@ -9,6 +9,7 @@ import NasPanel from '../components/requests/NasPanel'
 import RequestQr from '../components/requests/RequestQr'
 import ReportCard, { ResolveModal } from '../components/requests/ReportCard'
 import { uploadReportPhoto } from '../lib/reportPhoto'
+import { dutyText, useOnDuty } from '../lib/duty'
 import {
   isStaff,
   peso,
@@ -31,7 +32,7 @@ const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
 type Full = MaterialRequest & {
   experiments: { title: string } | null
   groups: { name: string } | null
-  classes: { subject_code: string; section: string } | null
+  classes: { subject_code: string; section: string; department_id?: number | null } | null
 }
 
 const STEPS: { key: RequestStatus[]; label: string }[] = [
@@ -82,7 +83,7 @@ export default function RequestDetail() {
   const load = useCallback(async () => {
     const { data: r } = await supabase
       .from('material_requests')
-      .select('*, experiments(title), groups(name), classes(subject_code, section)')
+      .select('*, experiments(title), groups(name), classes(subject_code, section, department_id)')
       .eq('id', requestId)
       .maybeSingle()
     setReq(r as Full | null)
@@ -175,6 +176,7 @@ export default function RequestDetail() {
         )}
         <Timeline status={req.status} />
         {!staff && <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-700 dark:text-slate-200">{STATUS_HINT[req.status]}</p>}
+        {!staff && ['submitted', 'approved', 'released', 'returned'].includes(req.status) && <DeskDuty department={req.classes?.department_id} />}
         {req.staff_note && (
           <div className="mt-4 flex gap-3 rounded-xl border-l-4 border-amber-400 bg-amber-50 p-4 dark:bg-amber-900/20">
             <span className="text-xl" aria-hidden>
@@ -489,5 +491,16 @@ function ReportModal({
         </div>
       </form>
     </Modal>
+  )
+}
+
+function DeskDuty({ department }: { department?: number | null }) {
+  const names = dutyText(useOnDuty(department))
+  if (!names) return null
+  return (
+    <p className="mt-4 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+      <span className="h-2 w-2 rounded-full bg-green-500" />
+      At the lab desk now: <b>{names}</b>
+    </p>
   )
 }
