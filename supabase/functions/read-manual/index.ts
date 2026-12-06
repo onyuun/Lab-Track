@@ -118,7 +118,7 @@ Deno.serve(async (req) => {
       }
     }
   }
-  if (busy) return json({ error: "Google's free AI is busy right now. Wait a minute and press Read with AI again." }, 503)
-  if (lastStatus === 429) return json({ error: "Today's free AI limit is used up. Try again tomorrow, or use the regular reader." }, 429)
+  if (busy) return json({ error: "The AI is busy right now. Wait a minute and try again." }, 503)
+  if (lastStatus === 429) return json({ error: "The AI limit for today is used up. Try again tomorrow." }, 429)
   return json({ error: 'No Gemini model is available for this key.' }, 502)
 })
