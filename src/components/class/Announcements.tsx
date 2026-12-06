@@ -29,8 +29,8 @@ const Megaphone = () => (
 export default function Announcements({ classId, canPost }: { classId: string; canPost: boolean }) {
   const { profile } = useAuth()
   const [posts, setPosts] = useState<Post[] | null>(null)
-  const [limit, setLimit] = useState(3)
-  const [more, setMore] = useState(false)
+  const [limit, setLimit] = useState(1)
+  const [total, setTotal] = useState(0)
   const [text, setText] = useState('')
   const [focused, setFocused] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -38,15 +38,17 @@ export default function Announcements({ classId, canPost }: { classId: string; c
   const [confirming, setConfirming] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    const { data } = await supabase
-      .from('announcements')
-      .select('id, body, created_at, profiles(full_name, avatar_url)')
-      .eq('class_id', classId)
-      .order('created_at', { ascending: false })
-      .limit(limit + 1)
-    const list = (data as unknown as Post[]) ?? []
-    setMore(list.length > limit)
-    setPosts(list.slice(0, limit))
+    const [{ data }, { count }] = await Promise.all([
+      supabase
+        .from('announcements')
+        .select('id, body, created_at, profiles(full_name, avatar_url)')
+        .eq('class_id', classId)
+        .order('created_at', { ascending: false })
+        .limit(limit),
+      supabase.from('announcements').select('id', { count: 'exact', head: true }).eq('class_id', classId),
+    ])
+    setTotal(count ?? 0)
+    setPosts((data as unknown as Post[]) ?? [])
   }, [classId, limit])
 
   useEffect(() => {
@@ -171,10 +173,19 @@ export default function Announcements({ classId, canPost }: { classId: string; c
             })}
           </ul>
         )}
-        {more && (
-          <button onClick={() => setLimit(limit + 10)} className="btn-soft mt-3">
-            Show older
-          </button>
+        {total > 1 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {posts && posts.length < total && (
+              <button onClick={() => setLimit(limit === 1 ? 6 : limit + 10)} className="btn-soft">
+                {limit === 1 ? `See older (${total - 1})` : 'Show more'}
+              </button>
+            )}
+            {limit > 1 && (
+              <button onClick={() => setLimit(1)} className="btn-soft">
+                Show less
+              </button>
+            )}
+          </div>
         )}
       </div>
     </section>
