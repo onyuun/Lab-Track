@@ -50,7 +50,9 @@ export function parseMaterialLine(raw: string): DraftMaterial | null {
   if (/^(note|see|refer)\b/i.test(s)) return null
   let quantity = 1
   // A leading 1–3 digit number is a count; "7404 IC" is a part number, not 7404 pieces.
-  const m = s.match(/^(\d{1,3})(?!\d)\s*(?:pcs?\.?|pieces?|units?|sets?|x|×)?\s*[-–—.:)]?\s*(.+)$/i)
+  // "0.5 g of salt" and "100 mL beaker" are amounts, not counts.
+  const amount = /^\d+(?:\.\d+)?\s*(?:g|mg|kg|ml|l|cm|mm|m|%|m\b|n\b|drops?|dash)\b/i.test(s)
+  const m = amount ? null : s.match(/^(\d{1,3})(?![\d.]\d)\s*(?:pcs?\.?|pieces?|units?|sets?|x|×)?\s*[-–—.:)]?\s*(.+)$/i)
   if (m) {
     quantity = Number(m[1])
     s = m[2]
@@ -58,6 +60,38 @@ export function parseMaterialLine(raw: string): DraftMaterial | null {
   s = s.replace(/\s*[-–—]\s*$/, '').trim()
   if (!s || /^\d+$/.test(s)) return null
   return { item_name: s.slice(0, 80), quantity: Math.min(Math.max(quantity, 1), 100), item_id: null }
+}
+
+// Words that mean the materials list is over: the data sheet, a table or the procedure has started.
+const LIST_END = /\b(name|group|section|date|score|signature|table|figure|data\s*sheet|procedure|steps?|record|observe|result|answer|question)\b/i
+
+/** True when a line inside a materials list is clearly not a material any more. */
+export function endsList(t: string) {
+  const letters = t.match(/[a-zA-Z]/g)?.length ?? 0
+  const upper = t.match(/[A-Z]/g)?.length ?? 0
+  const wordCount = t.split(' ').length
+  if (LIST_END.test(t)) return true
+  if (t.length > 60) return true // a sentence, not an item
+  if (/[.?!]$/.test(t) && wordCount > 4) return true
+  if (wordCount >= 3 && letters > 8 && upper > 0.8 * letters) return true // an ALL-CAPS title
+  if (/^(transfer|pour|add|heat|place|weigh|mix|stir|filter|let|set|get|measure|record|obtain|observe)\b/i.test(t)) return true
+  return false
+}
+
+/** "…1.0 g of" + "sand" — the second line finishes the first. */
+function isContinuation(prev: string, t: string) {
+  return /^(and|or|of|with|in|to|a|an|the)\b/i.test(t) || /\b(of|and|or|with|a|an|the|g|mL)$/i.test(prev) || /[,(-]$/.test(prev)
+}
+
+/** One line can hold several materials: "0.5 g of table salt, 0.5 g of naphthalene and a dash of food coloring". */
+export function splitMaterials(text: string): DraftMaterial[] {
+  const t = clean(text).replace(/^(a\s+)?mixture\s+(of|containing)\s+/i, '')
+  // Commas split lists only when they aren't inside numbers ("1,000").
+  const parts = /,(?!\d)/.test(t) ? t.split(/,(?!\d)|\s+and\s+(?=a\s|an\s|\d)/i) : [t]
+  return parts
+    .map((p) => p.replace(/^\s*and\s+/i, ''))
+    .map(parseMaterialLine)
+    .filter((m): m is DraftMaterial => !!m && m.item_name.length >= 2)
 }
 
 export function parseManual(pageTexts: string[]): DraftExperiment[] {
@@ -95,27 +129,46 @@ export function parseManual(pageTexts: string[]): DraftExperiment[] {
       const materials: DraftMaterial[] = []
       let groupsChoose = false
       let current = ''
+      let pending = ''
+      const flush = () => {
+        if (pending)
+          for (const m of splitMaterials(pending)) {
+            // The same item listed twice ("Bunsen burner" in some manuals) becomes one line.
+            const dup = materials.find((x) => x.item_name.toLowerCase() === m.item_name.toLowerCase())
+            if (dup) dup.quantity = Math.max(dup.quantity, m.quantity)
+            else if (materials.length < 40) materials.push(m)
+          }
+        pending = ''
+      }
       for (; i < body.length; i++) {
         const t = body[i].text
         const sec = t.match(SECTION)
-        if (sec && t.length < 80) {
+        if (sec && (t.length < 80 || MATERIAL_SECTION.test(sec[1]))) {
           current = sec[1].toLowerCase()
           const after = clean(sec[2])
+          flush()
           if (MATERIAL_SECTION.test(current)) {
             if (/depend|implementation|design/i.test(after)) groupsChoose = true
-            else if (after) {
-              const m = parseMaterialLine(after)
-              if (m) materials.push(m)
-            }
+            else if (after) pending = after
           } else if (OBJECTIVE_SECTION.test(current) && after) objectives.push(after)
           continue
         }
         if (MATERIAL_SECTION.test(current)) {
           if (/depend|implementation|designed/i.test(t)) groupsChoose = true
-          const m = parseMaterialLine(t)
-          if (m && materials.length < 40) materials.push(m)
+          // A wrapped line ("…1.0 g of" / "sand and a dash of food coloring") continues the one before it.
+          if (pending && isContinuation(pending, t)) {
+            pending = `${pending} ${t}`
+            continue
+          }
+          flush()
+          if (endsList(t)) {
+            current = ''
+            continue
+          }
+          pending = t
         } else if (OBJECTIVE_SECTION.test(current) && objectives.join(' ').length < 900) objectives.push(t)
       }
+      flush()
       const firstPage = lines[s.at].page
       const lastPage = lines[Math.max(s.at, s.end - 1)].page
       return {
