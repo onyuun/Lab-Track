@@ -34,8 +34,15 @@ const titleCase = (s: string) =>
 /** Lines that repeat on most pages (running headers/footers), page numbers and form blanks are noise. */
 function noiseFilter(pages: string[][]) {
   const seen = new Map<string, number>()
-  for (const lines of pages) for (const l of new Set(lines.map(clean).filter(Boolean))) seen.set(l, (seen.get(l) ?? 0) + 1)
-  const repeated = new Set([...seen].filter(([l, n]) => n >= Math.max(3, pages.length * 0.4) && l.length > 3).map(([l]) => l))
+  for (const lines of pages) {
+    // Running headers and footers sit at the top or bottom of a page; a material listed in every experiment doesn't.
+    const ls = lines.map(clean).filter(Boolean)
+    for (const l of new Set([...ls.slice(0, 3), ...ls.slice(-3)])) seen.set(l, (seen.get(l) ?? 0) + 1)
+  }
+  // A heading at the top of a page ("Objectives:") is never noise.
+  const repeated = new Set(
+    [...seen].filter(([l, n]) => n >= Math.max(3, pages.length * 0.4) && l.length > 3 && !(SECTION.test(l) && l.length < 40)).map(([l]) => l),
+  )
   return (l: string) => {
     const c = clean(l)
     return !c || repeated.has(c) || /^\d{1,3}$/.test(c) || /_{4,}/.test(c)
