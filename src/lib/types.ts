@@ -28,6 +28,8 @@ export type ClassRow = {
   grade_scale?: number
   manual_path: string | null
   department_id: number | null
+  icon?: string | null // an emoji chosen by the teacher
+  color?: string | null // a TILE_COLORS key
   created_at: string
   profiles?: { full_name: string; email: string } | null // the teacher, when joined
 }
