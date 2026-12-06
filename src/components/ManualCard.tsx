@@ -10,6 +10,7 @@ export default function ManualCard({ cls, isOwner, onChange }: { cls: ClassRow; 
   const [error, setError] = useState('')
   const [linking, setLinking] = useState(false)
   const [link, setLink] = useState(cls.manual_url ?? '')
+  const [confirming, setConfirming] = useState(false)
   useEffect(() => prepareManual(cls.manual_path), [cls.manual_path])
   const has = !!(cls.manual_path || cls.manual_url)
 
@@ -41,6 +42,18 @@ export default function ManualCard({ cls, isOwner, onChange }: { cls: ClassRow; 
       setError((e as Error).message)
     }
     setBusy(false)
+  }
+
+  async function removeManual() {
+    setBusy(true)
+    setError('')
+    const { error } = await supabase.from('classes').update({ manual_path: null, manual_url: null }).eq('id', cls.id)
+    setBusy(false)
+    setConfirming(false)
+    if (error) return setError(error.message)
+    await removePdf(cls.manual_path)
+    setLink('')
+    onChange()
   }
 
   return (
@@ -97,6 +110,22 @@ export default function ManualCard({ cls, isOwner, onChange }: { cls: ClassRow; 
             >
               {busy ? 'Saving…' : cls.manual_path ? 'Replace PDF' : 'Upload PDF'}
             </button>
+            {has &&
+              (confirming ? (
+                <span className="flex items-center gap-2 text-sm">
+                  <span className="text-slate-500">Remove manual?</span>
+                  <button onClick={removeManual} disabled={busy} className="rounded-full bg-flag px-4 py-2 font-semibold text-white disabled:opacity-60">
+                    Yes, remove
+                  </button>
+                  <button onClick={() => setConfirming(false)} className="btn-soft">
+                    Cancel
+                  </button>
+                </span>
+              ) : (
+                <button onClick={() => setConfirming(true)} disabled={busy} className="px-3 py-2 text-sm font-semibold text-slate-400 hover:text-flag">
+                  Remove
+                </button>
+              ))}
             <input
               ref={input}
               type="file"
