@@ -434,8 +434,8 @@ function ReportModal({
           ))}
         </div>
         <div>
-          <span className="mb-1 block text-sm font-semibold text-slate-600 dark:text-slate-300">Photo{kind === 'broken' ? '' : ' (optional)'}</span>
-          <label className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-slate-300 p-3 text-sm text-slate-500 hover:border-brand dark:border-slate-600">
+          <span className="mb-1 block text-sm font-semibold text-slate-600 dark:text-slate-300">Photo (optional)</span>
+          <div className="flex items-center gap-3 rounded-xl border-2 border-dashed border-slate-300 p-3 text-sm text-slate-500 dark:border-slate-600">
             {preview ? (
               <img src={preview} alt="" className="h-16 w-16 rounded-lg object-cover" />
             ) : (
@@ -443,9 +443,25 @@ function ReportModal({
                 📷
               </span>
             )}
-            <span className="font-semibold text-link">{photo ? 'Change photo' : 'Take or choose a photo'}</span>
-            <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
-          </label>
+            <label className="cursor-pointer font-semibold text-link hover:underline">
+              {photo ? 'Change photo' : 'Take or choose a photo'}
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="sr-only"
+                onChange={(e) => {
+                  setPhoto(e.target.files?.[0] ?? null)
+                  e.target.value = ''
+                }}
+              />
+            </label>
+            {photo && (
+              <button type="button" onClick={() => setPhoto(null)} className="ml-auto font-semibold text-flag hover:underline">
+                ✕ Remove
+              </button>
+            )}
+          </div>
         </div>
         <div>
           <label className="mb-1 block text-sm font-semibold text-slate-600 dark:text-slate-300" htmlFor="rdetails">
@@ -467,7 +483,7 @@ function ReportModal({
         </p>
         {error && <p className="text-sm text-flag">{error}</p>}
         <div className="flex justify-end">
-          <button type="submit" disabled={busy || !name || (kind === 'broken' && !photo)} className={primaryButton}>
+          <button type="submit" disabled={busy || !name} className={primaryButton}>
             {busy ? 'Sending…' : 'Send report'}
           </button>
         </div>

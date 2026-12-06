@@ -160,7 +160,7 @@ export default function ClassPage() {
       {!isOwner && <Announcements classId={cls.id} canPost={false} />}
 
       {tabs.length > 0 && (
-        <div className="inline-flex max-w-full overflow-x-auto rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
+        <div className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
           {tabs.map((x) => (
             <button
               key={x.t}
