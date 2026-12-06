@@ -68,8 +68,10 @@ export default function Owl({ className = 'h-10 w-10', animated = false, blink =
         <path d="M93.5 111l6.5 9 6.5-9z" fill="#f59e0b" />
         <ellipse cx="63" cy="121" rx="7" ry="4" fill="#ff9fb4" opacity=".75" />
         <ellipse cx="137" cy="121" rx="7" ry="4" fill="#ff9fb4" opacity=".75" />
-        {/* Test tube in the right wing */}
+        {/* Test tube held in front of the right wing */}
         <g className={animated ? 'owl-swirl' : undefined}>
+          <path d="M150 108q14 0 18 12 2 10-6 12-8 0-13-8-3-8 1-16z" fill={`url(#${wing})`} />
+          <ellipse cx="166" cy="121" rx="5.5" ry="4.3" fill="#4a7ce8" transform="rotate(-25 166 121)" />
           <g transform="rotate(10 170 112)">
             <rect x="162" y="82" width="15" height="50" rx="7.5" fill="#fff" stroke="#334155" strokeWidth="4" />
             <path d="M164 109h11v15a5.5 5.5 0 0 1-11 0z" fill="#22c55e" />
@@ -82,8 +84,6 @@ export default function Owl({ className = 'h-10 w-10', animated = false, blink =
               <circle cx="168" cy="74" r="1.8" fill="#4ade80" className="owl-bubble [animation-delay:1.1s]" />
             </>
           )}
-          <path d="M150 108q14 0 18 12 2 10-6 12-8 0-13-8-3-8 1-16z" fill={`url(#${wing})`} />
-          <ellipse cx="166" cy="121" rx="5.5" ry="4.3" fill="#4a7ce8" transform="rotate(-25 166 121)" />
         </g>
         <path d="M84 181h11M105 181h11" stroke="#f59e0b" strokeWidth="6" strokeLinecap="round" />
       </g>
