@@ -128,9 +128,9 @@ export default function Announcements({ classId, canPost }: { classId: string; c
           <p className="py-2 text-center text-sm text-slate-400">No announcements yet.</p>
         ) : (
           <ul className="max-h-96 space-y-3 overflow-y-auto pr-1">
-            {posts.map((p) => {
+            {posts.map((p, i) => {
               const name = p.profiles?.full_name || 'Teacher'
-              const fresh = Date.now() - new Date(p.created_at).getTime() < DAY
+              const fresh = i === 0 && Date.now() - new Date(p.created_at).getTime() < DAY
               return (
                 <li
                   key={p.id}
