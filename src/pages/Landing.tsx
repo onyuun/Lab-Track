@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import Backdrop from '../components/Backdrop'
+import ParticleField from '../components/ParticleField'
 import { FlaskLogo, Wordmark } from '../components/Icons'
 
 // Public home page, shown before signing in. It tells the story of one lab day, stop by stop,
@@ -328,7 +329,7 @@ export default function Landing() {
     <div className="relative isolate min-h-full overflow-x-hidden">
       <Backdrop strong />
 
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+      <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
         <Link to="/" className="flex items-center gap-2">
           <FlaskLogo className="h-10 w-10" />
           <Wordmark className="text-2xl" />
@@ -352,33 +353,36 @@ export default function Landing() {
         </nav>
       </header>
 
-      {/* Hero */}
-      <section className="mx-auto max-w-4xl animate-rise px-6 pt-10 pb-20 text-center md:pt-20">
-        <p className="mb-5 inline-block rounded-full bg-white/80 px-4 py-1 text-sm font-semibold text-brand shadow-sm dark:bg-card-dark">
-          Lab borrowing & inventory for schools
-        </p>
-        <h1 className="font-display text-4xl leading-tight font-bold text-slate-800 md:text-6xl dark:text-white">
-          The lab slip, <span className="text-brand dark:text-brand-pastel">gone digital.</span>
-        </h1>
-        <p className="mx-auto mt-6 max-w-2xl text-lg text-slate-600 md:text-xl dark:text-slate-300">
-          Students request materials from their phones, the lab desk hands them out with a QR code, and every return, problem and charge is on record.
-        </p>
-        <div className="mt-9 flex flex-wrap justify-center gap-3">
-          <a
-            href="#lab-day"
-            className="rounded-full bg-brand px-7 py-3 font-semibold text-white shadow-lg shadow-blue-200 transition hover:-translate-y-0.5 hover:bg-brand-dark dark:shadow-none"
-          >
-            See how a lab day works ↓
-          </a>
-          <Link
-            to="/sign-up"
-            className="rounded-full border-2 border-brand bg-white/70 px-7 py-3 font-semibold text-brand transition hover:-translate-y-0.5 dark:border-brand-pastel dark:bg-transparent dark:text-brand-pastel"
-          >
-            Create account
-          </Link>
-        </div>
-        <p className="mt-4 text-sm text-slate-500">CIT students and staff: sign up with your @cit.edu email.</p>
-      </section>
+      {/* Hero, over a globe of particles that moves out of the pointer's way */}
+      <div className="relative -mt-24 flex min-h-[92vh] items-center pt-24">
+        <ParticleField className="absolute inset-0 -z-10 h-full w-full" />
+        <section className="mx-auto max-w-4xl animate-rise px-6 py-16 text-center">
+          <p className="mb-5 inline-block rounded-full bg-white/80 px-4 py-1 text-sm font-semibold text-brand shadow-sm dark:bg-card-dark">
+            Lab borrowing & inventory for schools
+          </p>
+          <h1 className="font-display text-4xl leading-tight font-bold text-slate-800 md:text-6xl dark:text-white">
+            The lab slip, <span className="text-brand dark:text-brand-pastel">gone digital.</span>
+          </h1>
+          <p className="mx-auto mt-6 max-w-2xl text-lg text-slate-600 md:text-xl dark:text-slate-300">
+            Students request materials from their phones, the lab desk hands them out with a QR code, and every return, problem and charge is on record.
+          </p>
+          <div className="mt-9 flex flex-wrap justify-center gap-3">
+            <a
+              href="#lab-day"
+              className="rounded-full bg-brand px-7 py-3 font-semibold text-white shadow-lg shadow-blue-200 transition hover:-translate-y-0.5 hover:bg-brand-dark dark:shadow-none"
+            >
+              See how a lab day works ↓
+            </a>
+            <Link
+              to="/sign-up"
+              className="rounded-full border-2 border-brand bg-white/70 px-7 py-3 font-semibold text-brand transition hover:-translate-y-0.5 dark:border-brand-pastel dark:bg-transparent dark:text-brand-pastel"
+            >
+              Create account
+            </Link>
+          </div>
+          <p className="mt-4 text-sm text-slate-500">CIT students and staff: sign up with your @cit.edu email.</p>
+        </section>
+      </div>
 
       <Journey />
 
