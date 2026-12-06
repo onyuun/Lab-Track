@@ -311,12 +311,21 @@ export default function ClassPage() {
                 </details>
               )}
               {isOwner && (
-                <Link
-                  to={`/classes/${cls.id}/experiments/new`}
-                  className="flex h-20 items-center justify-center rounded-2xl border-4 border-dashed border-slate-300 font-display text-lg font-semibold text-slate-400 hover:border-slate-400 hover:text-slate-500 dark:border-slate-600"
-                >
-                  + Add experiment
-                </Link>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Link
+                    to={`/classes/${cls.id}/experiments/new`}
+                    className="flex h-20 items-center justify-center rounded-2xl border-4 border-dashed border-slate-300 font-display text-lg font-semibold text-slate-400 hover:border-slate-400 hover:text-slate-500 dark:border-slate-600"
+                  >
+                    + Add experiment
+                  </Link>
+                  <Link
+                    to={`/classes/${cls.id}/import`}
+                    className="flex h-20 flex-col items-center justify-center rounded-2xl border-4 border-dashed border-brand-pastel font-display text-lg font-semibold text-brand hover:border-brand hover:bg-brand-soft/50 dark:border-slate-600 dark:text-brand-pastel"
+                  >
+                    Import from a lab manual
+                    <span className="font-sans text-xs font-normal text-slate-400">PDF or AI answer</span>
+                  </Link>
+                </div>
               )}
               {!isOwner && active.length === 0 && (
                 <p className="rounded-2xl bg-white p-6 text-sm text-slate-400 shadow-sm dark:bg-card-dark">Your teacher has not added experiments yet.</p>
