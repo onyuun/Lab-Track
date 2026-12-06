@@ -81,22 +81,13 @@ export function formatLabDate(d: string | null) {
 
 export type Person = { id: string; full_name: string; email: string; id_number?: string }
 
-export const personName = (p?: Pick<Person, 'full_name' | 'email'> | null) =>
-  p ? p.full_name || p.email.split('@')[0] : 'Unknown'
+export const personName = (p?: Pick<Person, 'full_name' | 'email'> | null) => (p ? p.full_name || p.email.split('@')[0] : 'Unknown')
 
 export type Group = { id: string; class_id: string; name: string; created_at: string }
 
 export type GroupMember = { group_id: string; class_id: string; student_id: string; is_leader: boolean }
 
-export type RequestStatus =
-  | 'submitted'
-  | 'approved'
-  | 'rejected'
-  | 'cancelled'
-  | 'released'
-  | 'returned'
-  | 'cleared'
-  | 'flagged'
+export type RequestStatus = 'submitted' | 'approved' | 'rejected' | 'cancelled' | 'released' | 'returned' | 'cleared' | 'flagged'
 
 export const STATUS_LABEL: Record<RequestStatus, string> = {
   submitted: 'Waiting for NAS',
@@ -148,6 +139,8 @@ export type MaterialRequest = {
   checked_at: string | null
   due_at?: string | null
   code?: string
+  pickup_checked_at?: string | null
+  pickup_checked_by?: string | null
   created_at: string
   updated_at: string
 }
@@ -175,7 +168,16 @@ export const peso = (n: number) => `₱${Number(n).toLocaleString(undefined, { m
 
 export const isStaff = (role?: Role) => role === 'nas' || role === 'admin'
 
-export type RequestItem = { id: string; request_id: string; item_id: string | null; item_name: string; quantity: number; is_extra: boolean; position: number; asset_tags?: string }
+export type RequestItem = {
+  id: string
+  request_id: string
+  item_id: string | null
+  item_name: string
+  quantity: number
+  is_extra: boolean
+  position: number
+  asset_tags?: string
+}
 
 export type IssueReport = {
   id: string
@@ -188,15 +190,20 @@ export type IssueReport = {
   resolution: 'replaced' | 'charged' | 'no_fault' | null
   resolution_note: string
   resolved_at: string | null
+  timing?: 'at_pickup' | 'during_use' | null
+  photo_path?: string | null
 }
 
-export const formatWhen = (iso: string) =>
-  new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+// Minutes after release during which a group can still say an item came broken.
+export const PICKUP_WINDOW_MIN = 15
+export const pickupDeadline = (r: { released_at: string | null }) =>
+  r.released_at ? new Date(new Date(r.released_at).getTime() + PICKUP_WINDOW_MIN * 60000) : null
+
+export const formatWhen = (iso: string) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
 export const isOverdue = (r: { status: string; due_at?: string | null }) => r.status === 'released' && !!r.due_at && new Date(r.due_at).getTime() < Date.now()
 export const timeOf = (t: string) => new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
 // Today in the Philippines, as YYYY-MM-DD.
 export const todayPH = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' })
-export const isClosed = (x: { lab_date: string | null; close_after_date?: boolean }) =>
-  !!x.close_after_date && !!x.lab_date && x.lab_date < todayPH()
+export const isClosed = (x: { lab_date: string | null; close_after_date?: boolean }) => !!x.close_after_date && !!x.lab_date && x.lab_date < todayPH()
