@@ -2,7 +2,7 @@
 
 Laboratory borrowing and inventory tracking for CIT. LabTrack replaces the paper borrow slip: the group leader requests the experiment's materials, the NAS (working student) approves and releases them, and returns are inspected and recorded in the app. Missing or damaged items become charges that the lab admin reviews before sending them to accounting.
 
-**Live site:** https://labtrack-fku6.vercel.app
+**Live site:** https://labtrack-cit.vercel.app
 
 ## What each role can do
 
