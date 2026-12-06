@@ -54,7 +54,7 @@ export default function AppShell() {
               <Avatar url={profile?.avatar_url} name={profile?.full_name || email} />
             </button>
             {menuOpen && (
-              <div className="absolute right-0 z-10 mt-2 w-56 rounded-xl bg-white p-2 shadow-lg dark:bg-card-dark">
+              <div className="absolute top-full right-0 z-30 mt-2 w-56 rounded-xl bg-white p-2 shadow-lg dark:bg-card-dark">
                 {profile?.full_name && <p className="truncate px-3 pt-2 text-sm font-semibold">{profile.full_name}</p>}
                 <p className="truncate px-3 pb-2 text-sm text-slate-500">{email}</p>
                 <Link
