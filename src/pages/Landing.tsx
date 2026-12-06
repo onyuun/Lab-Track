@@ -4,6 +4,7 @@ import Backdrop from '../components/Backdrop'
 import ParticleField from '../components/ParticleField'
 import ThemeToggle from '../components/ThemeToggle'
 import { FlaskLogo, Wordmark } from '../components/Icons'
+import Owl from '../components/Owl'
 
 // Public home page, shown before signing in. It tells the story of one lab day, stop by stop,
 // so a student, a teacher or another school can see how LabTrack works before signing up.
@@ -325,6 +326,50 @@ const SETUP = [
   ['Your people', 'Everyone signs up the same way; the admin marks who are teachers and lab-desk assistants.'],
 ]
 
+const TIPS = [
+  'Hoot! I’m Tracky. I keep track of every lab item.',
+  'Tip: report a broken part right away, so it isn’t charged to your group.',
+  'Return items before the due time and your ID comes right back.',
+  'Group leaders: one request covers the whole group.',
+  'Teachers: import a whole lab manual in one go.',
+]
+
+/** Tracky in the hero: watches the pointer; tap him for a hop and a tip. */
+function HeroOwl() {
+  const [tip, setTip] = useState(-1)
+  const [hop, setHop] = useState(0)
+  useEffect(() => {
+    const t = setTimeout(() => setTip(0), 1400) // says hello once the page has settled
+    return () => clearTimeout(t)
+  }, [])
+  return (
+    <div className="relative mx-auto mb-4 w-fit">
+      {tip >= 0 && (
+        <div
+          key={tip}
+          className="absolute bottom-[92%] left-1/2 w-56 -translate-x-1/2 md:bottom-[88%] md:left-[62%] md:translate-x-0 animate-rise rounded-2xl rounded-bl-sm bg-white px-4 py-2.5 text-left text-sm font-medium text-slate-700 shadow-lg dark:bg-card-dark dark:text-slate-200"
+        >
+          {TIPS[tip]}
+        </div>
+      )}
+      <button
+        type="button"
+        aria-label="Tracky the owl. Tap for a tip"
+        data-no-motion
+        onClick={() => {
+          setHop((h) => h + 1)
+          setTip((t) => (t + 1) % TIPS.length)
+        }}
+        className="block cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-brand"
+      >
+        <span key={hop} className={`block ${hop ? 'owl-hop' : ''}`}>
+          <Owl className="h-28 w-28 drop-shadow-xl md:h-36 md:w-36" animated watch />
+        </span>
+      </button>
+    </div>
+  )
+}
+
 export default function Landing() {
   return (
     <div className="relative isolate min-h-full overflow-x-hidden">
@@ -359,6 +404,7 @@ export default function Landing() {
       <div className="relative -mt-24 flex min-h-[92vh] items-center pt-24">
         <ParticleField className="absolute inset-0 -z-10 h-full w-full" />
         <section className="mx-auto max-w-4xl animate-rise px-6 py-16 text-center">
+          <HeroOwl />
           <p className="mb-5 inline-block rounded-full bg-white/80 px-4 py-1 text-sm font-semibold text-brand shadow-sm dark:bg-card-dark">
             Lab borrowing & inventory for schools
           </p>
