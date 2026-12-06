@@ -16,8 +16,8 @@ export type DraftExperiment = {
 const START =
   /^\s*(?:experiment|exp\.|activity|laboratory\s+(?:exercise|activity)|lab\s+(?:exercise|activity))\s*(?:no\.?|number|#)?\s*(\d{1,3})\b\s*[:.\-–—]?\s*(.*)$/i
 const SECTION =
-  /^\s*(objectives?|basic\s+information|introduction|theory|background|materials?(?:\s*(?:and|&)\s*equipments?)?|equipments?|apparatus|components|tools?(?:\s+and\s+materials)?|procedures?|discussion|conclusions?|data(?:\s+and\s+results)?|results?|questions?|observations?)\b\s*[:\-–]?\s*(.*)$/i
-const MATERIAL_SECTION = /^(materials?|equipments?|apparatus|components|tools?)/i
+  /^\s*(objectives?|basic\s+information|introduction|theory|background|materials?(?:\s*(?:and|&)\s*equipments?)?|equipments?|apparatus(?:\s*(?:and|&)\s*materials)?|components|reagents?|chemicals?|supplies|tools?(?:\s+and\s+materials)?|procedures?|discussion|conclusions?|data(?:\s+and\s+results)?|results?|questions?|observations?)\b(?:\s*[:\-–]\s*(.*)|\s*$)/i
+const MATERIAL_SECTION = /^(materials?|equipments?|apparatus|components|reagents?|chemicals?|supplies|tools?)/i
 const OBJECTIVE_SECTION = /^objectives?/i
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim()
@@ -28,6 +28,7 @@ const titleCase = (s: string) =>
         .replace(/(^|[\s(&/-])([a-z])/g, (_, p, c) => p + c.toUpperCase())
         .replace(/\b(Ic|Ttl|Cmos|Clc|Sop|Pos|Led|Bcd|Nand|Nor|Xor|Xnor|Dc|Ac)\b/g, (m) => m.toUpperCase())
         .replace(/\bIcs\b/g, 'ICs')
+        .replace(/\bPh\b/g, 'pH')
         .replace(/(?!^)\b(And|Or|Of|The|In|For|To|With|On|A|An)\b/g, (m) => m.toLowerCase())
     : s
 
@@ -62,7 +63,7 @@ export function parseMaterialLine(raw: string): DraftMaterial | null {
   const m = amount ? null : s.match(/^(\d{1,3})(?![\d.]\d)\s*(?:pcs?\.?|pieces?|units?|sets?|x|×)?\s*[-–—.:)]?\s*(.+)$/i)
   if (m) {
     quantity = Number(m[1])
-    s = m[2]
+    s = m[2].replace(/^of\s+/i, '') // "1 piece of metal sample"
   }
   s = s.replace(/\s*[-–—]\s*$/, '').trim()
   if (!s || /^\d+$/.test(s)) return null
@@ -87,7 +88,7 @@ export function endsList(t: string) {
 
 /** "…1.0 g of" + "sand" — the second line finishes the first. */
 function isContinuation(prev: string, t: string) {
-  return /^(and|or|of|with|in|to|a|an|the)\b/i.test(t) || /\b(of|and|or|with|a|an|the|g|mL)$/i.test(prev) || /[,(-]$/.test(prev)
+  return /^(and|or|of|with|in|to)\b/i.test(t) || /\b(of|and|or|with|a|an|the|g|mL)$/i.test(prev) || /[,(-]$/.test(prev)
 }
 
 /** One line can hold several materials: "0.5 g of table salt, 0.5 g of naphthalene and a dash of food coloring". */
@@ -152,7 +153,7 @@ export function parseManual(pageTexts: string[]): DraftExperiment[] {
         const sec = t.match(SECTION)
         if (sec && (t.length < 80 || MATERIAL_SECTION.test(sec[1]))) {
           current = sec[1].toLowerCase()
-          const after = clean(sec[2])
+          const after = clean(sec[2] ?? '')
           flush()
           if (MATERIAL_SECTION.test(current)) {
             if (/depend|implementation|design/i.test(after)) groupsChoose = true
