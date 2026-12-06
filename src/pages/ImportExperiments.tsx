@@ -11,6 +11,38 @@ const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
 type Cls = { id: string; subject_code: string; section: string; department_id: number | null; manual_path: string | null; faculty_id: string }
 type Draft = DraftExperiment & { pick: boolean; lab_date: string; duplicate: boolean }
 
+type AiExperiment = {
+  number?: number | null
+  title?: string
+  objectives?: string
+  materials?: { name?: string; quantity?: number }[]
+  groups_choose_materials?: boolean
+}
+
+/** The AI's answer, shaped like the regular reader's drafts. */
+function fromAi(list: AiExperiment[]): DraftExperiment[] {
+  return list
+    .filter((e) => e.title?.trim())
+    .slice(0, 60)
+    .map((e, i) => {
+      const n = Number.isInteger(e.number) ? (e.number as number) : null
+      const title = e.title!.trim().replace(/^(experiment|exp\.?|activity)\s*(no\.?)?\s*\d+\s*[:.\-–—]?\s*/i, '')
+      const objectives = (e.objectives ?? '').trim()
+      return {
+        key: `ai-${i}`,
+        number: n,
+        title: (n !== null ? `Experiment ${n}: ${title}` : title).slice(0, 120),
+        description: objectives ? `Objectives:\n${objectives}` : '',
+        materials: (e.materials ?? [])
+          .filter((m) => m.name?.trim())
+          .slice(0, 40)
+          .map((m) => ({ item_name: m.name!.trim().slice(0, 80), quantity: Math.min(Math.max(Math.round(m.quantity ?? 1), 1), 100), item_id: null })),
+        groups_choose_materials: !!e.groups_choose_materials,
+        pages: '',
+      }
+    })
+}
+
 // Teacher: turn a lab manual PDF into experiments. The PDF is read on this device; nothing is saved until "Add".
 export default function ImportExperiments() {
   const { id: classId = '' } = useParams()
@@ -25,6 +57,8 @@ export default function ImportExperiments() {
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [pageTexts, setPageTexts] = useState<string[] | null>(null)
+  const [aiBusy, setAiBusy] = useState(false)
 
   useEffect(() => {
     ;(async () => {
@@ -61,10 +95,11 @@ export default function ImportExperiments() {
     try {
       const { readPdfPages } = await import('../lib/manualRead')
       const { pages, ocrPages } = await readPdfPages(data, setProgress)
+      setPageTexts(pages)
       const found = parseManual(pages)
       if (!found.length)
         throw new Error(
-          'No experiments found. LabTrack looks for headings like “Experiment No. 1”; this manual may use a different layout. You can still add experiments by hand.',
+          'No experiments found. LabTrack looks for headings like “Experiment No. 1”; this manual may use a different layout. Try “Read with AI”, or add experiments by hand.',
         )
       show(
         found,
@@ -77,10 +112,34 @@ export default function ImportExperiments() {
     setProgress(null)
   }
 
+  // Send the text (not the file) to Gemini through our Edge Function; the API key stays on the server.
+  async function readWithAi() {
+    if (!pageTexts) return
+    setAiBusy(true)
+    setError('')
+    const { data, error } = await supabase.functions.invoke('read-manual', {
+      body: { text: pageTexts.map((t, i) => `--- Page ${i + 1} ---\n${t}`).join('\n') },
+    })
+    setAiBusy(false)
+    if (error) {
+      let msg = 'AI reading failed. Try again later, or use the regular reader.'
+      try {
+        msg = (await (error as { context?: Response }).context?.json())?.error ?? msg
+      } catch {
+        /* keep the default message */
+      }
+      return setError(msg)
+    }
+    const found = fromAi((data as { experiments?: AiExperiment[] }).experiments ?? [])
+    if (!found.length) return setError('The AI found no experiments in this PDF.')
+    show(found, `AI found ${found.length} experiment${found.length === 1 ? '' : 's'}.`)
+  }
+
   async function pickFile(f: File) {
     if (f.type !== 'application/pdf') return setError('Please choose a PDF file.')
     if (f.size > 40 * 1024 * 1024) return setError('That PDF is over 40 MB. Try a smaller copy.')
     setFileName(f.name)
+    setPageTexts(null)
     readPdf(await f.arrayBuffer())
   }
 
@@ -96,6 +155,7 @@ export default function ImportExperiments() {
   // Start over: forget the PDF and every draft. Nothing was saved, so there's nothing to delete.
   function clearAll() {
     setDrafts(null)
+    setPageTexts(null)
     setFileName('')
     setNote('')
     setError('')
@@ -202,10 +262,27 @@ export default function ImportExperiments() {
               <span className="min-w-0 truncate">
                 📄 <b>{fileName}</b> <span className="text-slate-500">· read on this device, not saved</span>
               </span>
-              <button onClick={clearAll} className="btn-soft shrink-0" aria-label="Remove this PDF and the drafts">
-                ✕ Remove
-              </button>
+              <span className="flex shrink-0 gap-2">
+                {pageTexts && (
+                  <button
+                    onClick={readWithAi}
+                    disabled={aiBusy}
+                    className="rounded-full bg-brand px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+                    title="Sends the manual's text to Google Gemini (free). The file itself isn't uploaded."
+                  >
+                    {aiBusy ? 'AI is reading…' : '✨ Read with AI'}
+                  </button>
+                )}
+                <button onClick={clearAll} className="btn-soft" aria-label="Remove this PDF and the drafts">
+                  ✕ Remove
+                </button>
+              </span>
             </div>
+          )}
+          {pageTexts && (
+            <p className="text-xs text-slate-500">
+              Wrong materials? Try <b>✨ Read with AI</b>. It sends the manual's text to Google Gemini's free tier and gives you new drafts to check.
+            </p>
           )}
           <p className="text-xs text-slate-400">Manuals up to {MAX_PDF_MB} MB can also be attached to the class for students.</p>
         </div>
