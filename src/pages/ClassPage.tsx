@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { formatLabDate, isClosed, type ClassRow, type Experiment } from '../lib/types'
 import ManualCard from '../components/ManualCard'
 import { FlaskTile } from '../components/ClassCard'
+import EditClassDialog from '../components/class/EditClassDialog'
 import GroupsCard from '../components/GroupsCard'
 import AttendanceTab from '../components/class/AttendanceTab'
 import GradesTab from '../components/class/GradesTab'
@@ -26,6 +27,7 @@ export default function ClassPage() {
   const { session, profile } = useAuth()
   const overseer = profile?.role === 'admin' || profile?.role === 'nas'
   const [cls, setCls] = useState<ClassRow | null | undefined>(undefined)
+  const [editing, setEditing] = useState(false)
   const [teacher, setTeacher] = useState<{
     full_name: string
     email: string
@@ -118,9 +120,9 @@ export default function ClassPage() {
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex items-center gap-4">
         <div className="overflow-hidden rounded-2xl">
-          <FlaskTile id={cls.id} size="h-16 w-16" />
+          <FlaskTile id={cls.id} icon={cls.icon} color={cls.color} size="h-16 w-16" big={false} />
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h1 className="truncate font-display text-2xl font-bold text-slate-800 md:text-3xl dark:text-white">
             {cls.subject_code} – {cls.section}
           </h1>
@@ -130,7 +132,22 @@ export default function ClassPage() {
             {!isOwner && teacher && ` · ${teacher.full_name || teacher.email}`}
           </p>
         </div>
+        {isOwner && !cls.archived && (
+          <button onClick={() => setEditing(true)} className="btn-soft shrink-0">
+            ✎ Edit class
+          </button>
+        )}
       </div>
+      {editing && (
+        <EditClassDialog
+          cls={cls}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            setEditing(false)
+            load()
+          }}
+        />
+      )}
 
       {cls.archived && (
         <p className="rounded-xl bg-slate-100 p-4 text-sm text-slate-600 dark:bg-slate-700 dark:text-slate-200">
