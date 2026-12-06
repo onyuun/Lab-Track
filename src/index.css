@@ -201,3 +201,11 @@ body {
     transform: translateY(0) rotate(0);
   }
 }
+
+/* Scrolls sideways when needed, without showing a scrollbar (tab rows). */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
