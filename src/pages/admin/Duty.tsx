@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
 import Modal, { inputClass, primaryButton } from '../../components/Modal'
@@ -42,9 +42,13 @@ export default function Duty() {
     load()
   }, [load])
 
+  // A NAS starts on their own lab, once; "All labs" stays clickable after that.
+  const picked = useRef(false)
   useEffect(() => {
-    if (profile?.role === 'nas' && profile.department_id && lab === null) setLab(profile.department_id)
-  }, [profile, lab])
+    if (picked.current || !profile) return
+    picked.current = true
+    if (profile.role === 'nas' && profile.department_id) setLab(profile.department_id)
+  }, [profile])
 
   const shown = useMemo(() => (shifts ?? []).filter((s) => lab === null || s.department_id === lab), [shifts, lab])
   const who = (id: string) => personName(nas.find((n) => n.id === id))
@@ -53,6 +57,10 @@ export default function Duty() {
   const chip = (on: boolean) =>
     `rounded-full px-4 py-1.5 text-sm font-semibold transition ${on ? 'bg-brand text-white' : 'bg-white text-slate-600 shadow-sm hover:bg-brand-soft dark:bg-card-dark dark:text-slate-300'}`
   const today = new Date().toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Asia/Manila' })
+  const nowPH = new Date().toLocaleTimeString('en-GB', { timeZone: 'Asia/Manila', hour12: false })
+  // Sunday only shows when someone works it.
+  const days = shown.some((s) => s.weekday === 0) ? ORDER : ORDER.slice(0, 6)
+  const isNow = (s: Shift) => WEEKDAYS[s.weekday] === today && s.starts <= nowPH && nowPH < s.ends
 
   async function remove(id: string) {
     const { error } = await supabase.from('nas_shifts').delete().eq('id', id)
@@ -110,9 +118,28 @@ export default function Duty() {
 
       {shifts === null ? (
         <div className="h-64 animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
+      ) : shown.length === 0 ? (
+        <div className={`${card} py-12 text-center`}>
+          <p className="text-4xl" aria-hidden>
+            🗓️
+          </p>
+          <p className="mt-3 font-display text-lg font-semibold text-slate-800 dark:text-white">
+            No duty hours {lab === null ? 'yet' : `for ${labName(lab)} yet`}
+          </p>
+          <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
+            {isAdmin
+              ? 'Add each NAS’s weekly hours. Until then, every NAS of a lab gets that lab’s alerts.'
+              : 'The admin hasn’t set the duty hours yet. Until then, every NAS of a lab gets that lab’s alerts.'}
+          </p>
+          {isAdmin && (
+            <button onClick={() => setAdding(true)} className={`${primaryButton} mt-5`}>
+              + Add duty hours
+            </button>
+          )}
+        </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-7">
-          {ORDER.map((day) => {
+        <div className={`grid gap-3 sm:grid-cols-2 ${days.length === 7 ? 'lg:grid-cols-7' : 'lg:grid-cols-6'}`}>
+          {days.map((day) => {
             const list = shown.filter((s) => s.weekday === day).sort((a, b) => a.starts.localeCompare(b.starts))
             const isToday = WEEKDAYS[day] === today
             return (
@@ -126,12 +153,20 @@ export default function Duty() {
                 ) : (
                   <ul className="space-y-2">
                     {list.map((s) => (
-                      <li key={s.id} className="rounded-xl bg-brand-soft/70 p-2.5 text-sm dark:bg-slate-700">
-                        <p className="font-semibold text-slate-800 dark:text-white">{who(s.nas_id)}</p>
-                        <p className="text-slate-600 dark:text-slate-300">
+                      <li
+                        key={s.id}
+                        className={`rounded-xl p-2.5 text-sm ${s.nas_id === profile?.id ? 'bg-brand text-white' : 'bg-brand-soft/70 dark:bg-slate-700'}`}
+                      >
+                        <p className={`flex items-center gap-1.5 font-semibold ${s.nas_id === profile?.id ? '' : 'text-slate-800 dark:text-white'}`}>
+                          {isNow(s) && <span className="h-2 w-2 shrink-0 rounded-full bg-green-400" title="On duty now" />}
+                          {s.nas_id === profile?.id ? 'You' : who(s.nas_id)}
+                        </p>
+                        <p className={s.nas_id === profile?.id ? 'text-white/90' : 'text-slate-600 dark:text-slate-300'}>
                           {clock(s.starts)}–{clock(s.ends)}
                         </p>
-                        {lab === null && <p className="text-xs text-slate-500">{labName(s.department_id)}</p>}
+                        {lab === null && (
+                          <p className={`text-xs ${s.nas_id === profile?.id ? 'text-white/80' : 'text-slate-500'}`}>{labName(s.department_id)}</p>
+                        )}
                         {isAdmin &&
                           (confirming === s.id ? (
                             <span className="mt-1 flex gap-3 text-xs">
