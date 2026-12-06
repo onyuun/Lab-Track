@@ -77,7 +77,13 @@ export default function ScanDialog({ onClose }: { onClose: () => void }) {
         <video ref={video} playsInline muted className="mb-4 aspect-square w-full rounded-xl bg-black object-cover" />
       )}
       <form onSubmit={find} className="flex gap-2">
-        <input className={`${inputClass} uppercase tracking-widest`} placeholder="6-letter code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} />
+        <input
+          className={`${inputClass} uppercase tracking-widest`}
+          placeholder="6-letter code"
+          maxLength={6}
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+        />
         <button className={primaryButton} disabled={code.trim().length < 6}>
           Open
         </button>

@@ -14,12 +14,7 @@ export default function MyGroupRequests({ classId, expId, userId }: { classId: s
 
   const load = useCallback(async () => {
     {
-      const { data: me } = await supabase
-        .from('group_members')
-        .select('group_id, is_leader')
-        .eq('class_id', classId)
-        .eq('student_id', userId)
-        .maybeSingle()
+      const { data: me } = await supabase.from('group_members').select('group_id, is_leader').eq('class_id', classId).eq('student_id', userId).maybeSingle()
       if (!me) return setInfo(null)
       const [{ data: g }, { data: lead }, { data: r }, { data: block }] = await Promise.all([
         supabase.from('groups').select('name').eq('id', me.group_id).single(),
@@ -64,7 +59,9 @@ export default function MyGroupRequests({ classId, expId, userId }: { classId: s
           className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-700"
         >
           <div className="min-w-0">
-            <p className="font-medium">{info.groupName} · {r.request_items[0]?.count ?? 0} items</p>
+            <p className="font-medium">
+              {info.groupName} · {r.request_items[0]?.count ?? 0} items
+            </p>
             <p className="text-xs text-slate-500">Sent {formatWhen(r.created_at)}</p>
             {r.staff_note && <p className="mt-1 truncate text-xs font-semibold text-amber-700 dark:text-amber-300">💬 NAS: {r.staff_note}</p>}
           </div>
