@@ -43,6 +43,7 @@ export default function EditClassDialog({ cls, onClose, onSaved }: { cls: ClassR
     subject_name: cls.subject_name,
     section: cls.section,
     schedule: cls.schedule ?? '',
+    room: cls.room ?? '',
   })
   const [icon, setIcon] = useState(cls.icon ?? '')
   const [color, setColor] = useState(cls.color ?? '')
@@ -61,6 +62,7 @@ export default function EditClassDialog({ cls, onClose, onSaved }: { cls: ClassR
         subject_name: form.subject_name.trim(),
         section: form.section.trim(),
         schedule: form.schedule.trim(),
+        room: form.room.trim() || null,
         icon: icon.trim() || null,
         color: color || null,
       })
@@ -82,6 +84,7 @@ export default function EditClassDialog({ cls, onClose, onSaved }: { cls: ClassR
             </p>
             <p className="truncate text-sm text-slate-500 dark:text-slate-300">
               {form.section}
+              {form.room && ` · ${form.room}`}
               {form.schedule && ` · ${form.schedule}`}
             </p>
           </div>
@@ -98,7 +101,8 @@ export default function EditClassDialog({ cls, onClose, onSaved }: { cls: ClassR
             maxLength={80}
           />
           <input className={inputClass} placeholder="Section" value={form.section} onChange={set('section')} required maxLength={20} />
-          <input className={`${inputClass} sm:col-span-2`} placeholder="Schedule (optional)" value={form.schedule} onChange={set('schedule')} maxLength={60} />
+          <input className={inputClass} placeholder="Room, e.g. NGE 205" value={form.room} onChange={set('room')} maxLength={40} />
+          <input className={inputClass} placeholder="Schedule (optional)" value={form.schedule} onChange={set('schedule')} maxLength={60} />
         </div>
 
         <div>

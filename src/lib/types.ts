@@ -20,6 +20,7 @@ export type ClassRow = {
   subject_name: string
   section: string
   schedule: string
+  room?: string | null
   join_code: string
   faculty_id: string
   archived: boolean

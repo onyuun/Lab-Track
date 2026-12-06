@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import Insights from '../../components/admin/Insights'
 import { loadDepartments, loadLowStock, type Department, type LowStock } from '../../lib/inventory'
-import { personName, STATUS_LABEL, type ClassRow, type Person, type RequestStatus, type Role } from '../../lib/types'
+import { personName, type ClassRow, type Person, type Role } from '../../lib/types'
 
 type Teacher = Person & { classes: (ClassRow & { class_members: { count: number }[] })[] }
 type Data = {
   counts: { classes: number; faculty: number; student: number; nas: number }
   teachers: Teacher[]
-  requests: { status: RequestStatus }[]
   outNow: number
   toReview: number
   stockNotSet: number
@@ -18,7 +18,6 @@ type Data = {
 
 const TEACHERS_SHOWN = 6
 const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
-const STAGES: RequestStatus[] = ['submitted', 'approved', 'released', 'returned', 'cleared', 'flagged', 'rejected', 'cancelled']
 
 function Stat({ label, value, to, tone = 'text-slate-800 dark:text-white' }: { label: string; value: number | string; to?: string; tone?: string }) {
   const body = (
@@ -41,7 +40,6 @@ export default function Dashboard() {
   const [d, setD] = useState<Data | null>(null)
 
   useEffect(() => {
-    const weekAgo = new Date(Date.now() - 7 * 864e5).toISOString()
     const head = { count: 'exact' as const, head: true }
     const people = (role: Role) => supabase.from('profiles').select('id', head).eq('email_verified', true).eq('role', role)
     Promise.all([
@@ -57,17 +55,15 @@ export default function Dashboard() {
         .eq('role', 'faculty')
         .order('full_name')
         .limit(TEACHERS_SHOWN),
-      supabase.from('material_requests').select('status').gte('created_at', weekAgo).limit(5000),
       supabase.from('material_requests').select('id', head).eq('status', 'released'),
       supabase.from('request_findings').select('id', head).is('sent_at', null).is('dismissed_at', null),
       supabase.from('inventory_items').select('id', head).eq('total_qty', 0),
       loadLowStock(),
       loadDepartments(),
-    ]).then(([c, f, st, n, t, r, o, fi, i, low, depts]) =>
+    ]).then(([c, f, st, n, t, o, fi, i, low, depts]) =>
       setD({
         counts: { classes: c.count ?? 0, faculty: f.count ?? 0, student: st.count ?? 0, nas: n.count ?? 0 },
         teachers: ((t.data as Teacher[]) ?? []).map((x) => ({ ...x, classes: (x.classes ?? []).filter((k) => !k.archived) })),
-        requests: (r.data as Data['requests']) ?? [],
         outNow: o.count ?? 0,
         toReview: fi.count ?? 0,
         stockNotSet: i.count ?? 0,
@@ -80,8 +76,6 @@ export default function Dashboard() {
   if (!d) return <div className="mx-auto h-40 max-w-6xl animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
 
   const { teachers } = d
-  const byStage = STAGES.map((s) => ({ s, n: d.requests.filter((r) => r.status === s).length })).filter((x) => x.n > 0)
-  const max = Math.max(1, ...byStage.map((x) => x.n))
   const fmt = (n: number) => n.toLocaleString()
 
   return (
@@ -127,27 +121,9 @@ export default function Dashboard() {
         </section>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className={card}>
-          <h2 className="font-display font-semibold text-slate-800 dark:text-white">Requests this week</h2>
-          <p className="mb-4 text-sm text-slate-500">{d.requests.length} in the last 7 days</p>
-          {byStage.length === 0 ? (
-            <p className="text-sm text-slate-400">No requests this week.</p>
-          ) : (
-            <ul className="space-y-2">
-              {byStage.map(({ s, n }) => (
-                <li key={s} className="flex items-center gap-3 text-sm">
-                  <span className="w-32 shrink-0 text-slate-600 sm:w-40 dark:text-slate-300">{STATUS_LABEL[s]}</span>
-                  <span className="h-3 min-w-0 flex-1 rounded-full bg-slate-100 dark:bg-slate-700">
-                    <span className="block h-3 rounded-full bg-link/80" style={{ width: `${(n / max) * 100}%`, minWidth: '0.75rem' }} />
-                  </span>
-                  <span className="w-6 shrink-0 text-right font-semibold">{n}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      <Insights depts={d.depts} />
 
+      <div className="grid gap-6">
         <section className={card}>
           <div className="mb-4 flex items-baseline justify-between gap-3">
             <h2 className="font-display font-semibold text-slate-800 dark:text-white">Teachers and their classes</h2>

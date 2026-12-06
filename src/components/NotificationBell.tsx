@@ -148,7 +148,7 @@ export default function NotificationBell({ userId }: { userId: string }) {
           document.body,
         )}
       {open && (
-        <div className="fixed inset-x-3 top-16 z-20 max-h-[70vh] overflow-y-auto rounded-2xl bg-white shadow-xl sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-3 sm:w-96 dark:bg-card-dark">
+        <div className="fixed inset-x-3 top-16 z-20 max-h-[70vh] overflow-y-auto rounded-2xl bg-white shadow-xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-3 sm:w-96 dark:bg-card-dark">
           <div className="sticky top-0 flex items-center justify-between border-b border-slate-100 bg-white px-4 py-3 dark:border-slate-700 dark:bg-card-dark">
             <p className="font-display font-semibold text-slate-800 dark:text-white">Notifications</p>
             {unread > 0 && (

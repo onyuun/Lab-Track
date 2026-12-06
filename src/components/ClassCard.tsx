@@ -80,6 +80,7 @@ export default function ClassCard({ c, showTeacher = false }: { c: ClassRow; sho
         </p>
         <p className="truncate text-sm text-slate-500">
           {c.section}
+          {c.room && ` · ${c.room}`}
           {c.schedule && ` · ${c.schedule}`}
           {showTeacher && c.profiles && ` · ${c.profiles.full_name || c.profiles.email}`}
         </p>

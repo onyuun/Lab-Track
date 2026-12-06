@@ -5,6 +5,7 @@ import ParticleField from '../components/ParticleField'
 import ThemeToggle from '../components/ThemeToggle'
 import { FlaskLogo, Wordmark } from '../components/Icons'
 import Owl from '../components/Owl'
+import DepthDeck from '../components/DepthDeck'
 
 // Public home page, shown before signing in. It tells the story of one lab day, stop by stop,
 // so a student, a teacher or another school can see how LabTrack works before signing up.
@@ -270,8 +271,8 @@ function Journey() {
       </div>
 
       {/* The stop */}
-      <div key={at} className="mt-10 grid animate-rise items-center gap-10 md:grid-cols-2">
-        <div>
+      <div className="mt-10 grid items-center gap-10 md:grid-cols-2">
+        <div key={at} className="animate-rise">
           <span className={`${pill} ${s.tone}`}>{s.who}</span>
           <h3 className="mt-3 font-display text-2xl font-bold text-slate-800 md:text-3xl dark:text-white">
             {at + 1}. {s.title}
@@ -294,7 +295,15 @@ function Journey() {
           </div>
           <p className="mt-3 hidden text-xs text-slate-400 md:block">Tip: use the ← → keys. Tap the dotted words to learn more.</p>
         </div>
-        <div className="mx-auto w-full max-w-sm">{s.scene}</div>
+        <div className="mx-auto w-full max-w-sm">
+          <DepthDeck
+            cards={STOPS.map((x) => x.scene)}
+            at={at}
+            onNext={() => setAt((a) => (a + 1) % STOPS.length)}
+            label={(i) => `Stop ${i + 1}: ${STOPS[i].title}. Tap for the next stop.`}
+          />
+          <p className="mt-3 text-center text-xs text-slate-400">Tap the card for the next stop</p>
+        </div>
       </div>
     </section>
   )
