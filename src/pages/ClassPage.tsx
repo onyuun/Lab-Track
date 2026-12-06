@@ -128,6 +128,7 @@ export default function ClassPage() {
           </h1>
           <p className="truncate text-slate-500">
             {cls.subject_name}
+            {cls.room && ` · ${cls.room}`}
             {cls.schedule && ` · ${cls.schedule}`}
             {!isOwner && teacher && ` · ${teacher.full_name || teacher.email}`}
           </p>
