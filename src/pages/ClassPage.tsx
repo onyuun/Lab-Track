@@ -11,6 +11,7 @@ import GradesTab from '../components/class/GradesTab'
 import MyRecord from '../components/class/MyRecord'
 import EndClassCard from '../components/class/EndClassCard'
 import Announcements from '../components/class/Announcements'
+import { experimentNumber, sortExperiments } from '../lib/experiments'
 
 type Tab = 'overview' | 'attendance' | 'grades' | 'record'
 
@@ -58,14 +59,9 @@ export default function ClassPage() {
     const [{ data: t }, { data: m }, { data: e }] = await Promise.all([
       supabase.from('profiles').select('full_name, email').eq('id', data.faculty_id).maybeSingle(),
       supabase.from('class_members').select('student_id, joined_at, profiles(full_name, email)').eq('class_id', id).order('joined_at'),
-      supabase
-        .from('experiments')
-        .select('*, experiment_materials(count)')
-        .eq('class_id', id)
-        .order('lab_date', { ascending: true, nullsFirst: false })
-        .order('created_at'),
+      supabase.from('experiments').select('*, experiment_materials(count)').eq('class_id', id).order('created_at'),
     ])
-    setExperiments((e as typeof experiments) ?? [])
+    setExperiments(sortExperiments((e as typeof experiments) ?? []))
     setTeacher(t)
     setMembers((m as unknown as Member[]) ?? [])
   }, [id])
@@ -156,7 +152,15 @@ export default function ClassPage() {
         </div>
       )}
 
-      {tab === 'attendance' && <AttendanceTab classId={cls.id} students={students} labDates={active.map((x) => x.lab_date).filter((x): x is string => !!x)} canEdit={isOwner} fileName={`${cls.subject_code} ${cls.section}`} />}
+      {tab === 'attendance' && (
+        <AttendanceTab
+          classId={cls.id}
+          students={students}
+          labDates={active.map((x) => x.lab_date).filter((x): x is string => !!x)}
+          canEdit={isOwner}
+          fileName={`${cls.subject_code} ${cls.section}`}
+        />
+      )}
       {tab === 'grades' && (
         <GradesTab
           classId={cls.id}
@@ -214,12 +218,18 @@ export default function ClassPage() {
                 const closed = isClosed(x)
                 return (
                   <div key={x.id} className="flex items-center gap-4 rounded-2xl bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-card-dark">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-100 font-display font-bold text-link">{i + 1}</span>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-100 font-display font-bold text-link">
+                      {experimentNumber(x.title) ?? i + 1}
+                    </span>
                     <Link to={`/classes/${cls.id}/experiments/${x.id}`} className="min-w-0 flex-1">
                       <p className="truncate font-display font-semibold text-slate-800 dark:text-white">{x.title}</p>
                       <p className="text-sm text-slate-500">
                         {formatLabDate(x.lab_date)} · {x.experiment_materials[0]?.count ?? 0} materials
-                        {closed && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500 dark:bg-slate-700">Requests closed</span>}
+                        {closed && (
+                          <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-500 dark:bg-slate-700">
+                            Requests closed
+                          </span>
+                        )}
                       </p>
                     </Link>
                     {isOwner ? (
@@ -293,20 +303,22 @@ export default function ClassPage() {
               ) : (
                 <ul className="mt-4 max-h-[28rem] divide-y divide-slate-100 overflow-y-auto pr-1 dark:divide-slate-700">
                   {members
-                    .filter((m) => !rosterFind.trim() || `${m.profiles?.full_name} ${m.profiles?.email}`.toLowerCase().includes(rosterFind.trim().toLowerCase()))
+                    .filter(
+                      (m) => !rosterFind.trim() || `${m.profiles?.full_name} ${m.profiles?.email}`.toLowerCase().includes(rosterFind.trim().toLowerCase()),
+                    )
                     .map((m) => (
-                    <li key={m.student_id} className="flex items-center justify-between gap-4 py-3">
-                      <div className="min-w-0">
-                        <p className="truncate font-medium">{m.profiles?.full_name || '(no name yet)'}</p>
-                        <p className="truncate text-sm text-slate-500">{m.profiles?.email}</p>
-                      </div>
-                      {isOwner && (
-                        <button onClick={() => removeStudent(m.student_id)} className="shrink-0 text-sm text-slate-400 hover:text-flag">
-                          Remove
-                        </button>
-                      )}
-                    </li>
-                  ))}
+                      <li key={m.student_id} className="flex items-center justify-between gap-4 py-3">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{m.profiles?.full_name || '(no name yet)'}</p>
+                          <p className="truncate text-sm text-slate-500">{m.profiles?.email}</p>
+                        </div>
+                        {isOwner && (
+                          <button onClick={() => removeStudent(m.student_id)} className="shrink-0 text-sm text-slate-400 hover:text-flag">
+                            Remove
+                          </button>
+                        )}
+                      </li>
+                    ))}
                 </ul>
               )}
             </section>
