@@ -199,6 +199,7 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
     subject_name: '',
     section: '',
     schedule: '',
+    room: '',
   })
   const [depts, setDepts] = useState<Department[]>([])
   const [dept, setDept] = useState<number | null>(profile?.department_id ?? null)
@@ -223,6 +224,7 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
         subject_name: form.subject_name.trim(),
         section: form.section.trim(),
         schedule: form.schedule.trim(),
+        ...(form.room.trim() ? { room: form.room.trim() } : {}),
         department_id: dept,
       })
       .select('id')
@@ -246,12 +248,8 @@ function CreateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: 
             required
           />
           <input className={inputClass} placeholder="Section, e.g. G1" value={form.section} onChange={set('section')} required />
-          <input
-            className={`${inputClass} sm:col-span-2`}
-            placeholder="Schedule, e.g. Tue 1:30–4:30 PM (optional)"
-            value={form.schedule}
-            onChange={set('schedule')}
-          />
+          <input className={inputClass} placeholder="Room, e.g. NGE 205 (optional)" value={form.room} onChange={set('room')} maxLength={40} />
+          <input className={inputClass} placeholder="Schedule, e.g. Tue 1:30–4:30 PM (optional)" value={form.schedule} onChange={set('schedule')} />
         </div>
         <div>
           <p className="mb-2 text-sm font-semibold text-slate-600 dark:text-slate-300">Which lab? Materials come from this lab's inventory.</p>

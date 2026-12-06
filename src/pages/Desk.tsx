@@ -5,6 +5,7 @@ import { useLive } from '../lib/live'
 import StatusPill from '../components/requests/StatusPill'
 import ScanDialog from '../components/requests/ScanDialog'
 import { useAuth } from '../auth/AuthProvider'
+import { dutyText, useOnDuty } from '../lib/duty'
 import { formatWhen, isOverdue, personName, timeOf, type MaterialRequest, type Person, type RequestStatus } from '../lib/types'
 
 type Row = MaterialRequest & {
@@ -38,7 +39,12 @@ export default function Desk() {
   async function openCode(e: FormEvent) {
     e.preventDefault()
     setCodeError('')
-    const { data } = await supabase.from('material_requests').select('id').eq('code', code.trim().toUpperCase()).order('created_at', { ascending: false }).limit(1)
+    const { data } = await supabase
+      .from('material_requests')
+      .select('id')
+      .eq('code', code.trim().toUpperCase())
+      .order('created_at', { ascending: false })
+      .limit(1)
     const id = (data as { id: string }[] | null)?.[0]?.id
     if (id) navigate(`/requests/${id}`)
     else setCodeError('No request has that code.')
@@ -50,8 +56,18 @@ export default function Desk() {
     // Everything still open (oldest first), plus the 50 most recently finished.
     const sel = '*, experiments(title), groups(name), classes(subject_code, section), request_items(count), issue_reports(count)'
     const [{ data: open }, { data: done }] = await Promise.all([
-      supabase.from('material_requests').select(sel).in('status', ['submitted', 'approved', 'released', 'returned']).order('created_at', { ascending: true }).limit(1000),
-      supabase.from('material_requests').select(sel).in('status', ['cleared', 'flagged', 'rejected', 'cancelled']).order('updated_at', { ascending: false }).limit(50),
+      supabase
+        .from('material_requests')
+        .select(sel)
+        .in('status', ['submitted', 'approved', 'released', 'returned'])
+        .order('created_at', { ascending: true })
+        .limit(1000),
+      supabase
+        .from('material_requests')
+        .select(sel)
+        .in('status', ['cleared', 'flagged', 'rejected', 'cancelled'])
+        .order('updated_at', { ascending: false })
+        .limit(50),
     ])
     const list = [...((open as Row[]) ?? []), ...((done as Row[]) ?? []).reverse()]
     setRows(list)
@@ -74,9 +90,15 @@ export default function Desk() {
     (r) =>
       current.statuses.includes(r.status) &&
       (!q ||
-        [r.groups?.name, r.classes?.subject_code, r.classes?.section, r.experiments?.title, r.code, personName(people.get(r.requested_by)), people.get(r.requested_by)?.id_number].some((x) =>
-          x?.toLowerCase().includes(q),
-        )),
+        [
+          r.groups?.name,
+          r.classes?.subject_code,
+          r.classes?.section,
+          r.experiments?.title,
+          r.code,
+          personName(people.get(r.requested_by)),
+          people.get(r.requested_by)?.id_number,
+        ].some((x) => x?.toLowerCase().includes(q))),
   )
   if (tab === 'done') shown.reverse()
 
@@ -86,6 +108,7 @@ export default function Desk() {
         <div>
           <h1 className="mb-1 font-display text-2xl font-bold text-slate-800 dark:text-white">Lab desk</h1>
           <p className="text-slate-500">Requests from every class. This page refreshes by itself.</p>
+          <DutyLine department={profile?.department_id} />
         </div>
         {isNas && (
           <div className="flex shrink-0 flex-col gap-1 sm:items-end">
@@ -125,18 +148,22 @@ export default function Desk() {
               >
                 {t.label}
                 {t.key !== 'done' && n > 0 && (
-                  <span className={`rounded-full px-2 text-xs ${tab === t.key ? 'bg-white/25' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'}`}>{n}</span>
+                  <span
+                    className={`rounded-full px-2 text-xs ${tab === t.key ? 'bg-white/25' : 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'}`}
+                  >
+                    {n}
+                  </span>
                 )}
               </button>
             )
           })}
         </div>
-      <input
-        className="mb-4 w-full rounded-full bg-white px-5 py-2 text-sm shadow-sm outline-none sm:w-80 dark:bg-card-dark"
-        placeholder="Search group, class, leader or code"
-        value={find}
-        onChange={(e) => setFind(e.target.value)}
-      />
+        <input
+          className="mb-4 w-full rounded-full bg-white px-5 py-2 text-sm shadow-sm outline-none sm:w-80 dark:bg-card-dark"
+          placeholder="Search group, class, leader or code"
+          value={find}
+          onChange={(e) => setFind(e.target.value)}
+        />
       </div>
 
       {rows === null ? (
@@ -168,10 +195,16 @@ export default function Desk() {
                   <span>Sent {formatWhen(r.created_at)}</span>
                   {r.code && <span className="font-mono font-semibold tracking-wider text-slate-500">#{r.code}</span>}
                   {r.status === 'released' && r.due_at && (
-                    <span className={isOverdue(r) ? 'font-semibold text-flag' : ''}>{isOverdue(r) ? 'Overdue since' : 'Due back'} {timeOf(r.due_at)}</span>
+                    <span className={isOverdue(r) ? 'font-semibold text-flag' : ''}>
+                      {isOverdue(r) ? 'Overdue since' : 'Due back'} {timeOf(r.due_at)}
+                    </span>
                   )}
                   {r.status === 'released' && r.id_held && <span className="font-semibold text-violet-700 dark:text-violet-300">Holding ID {r.id_held}</span>}
-                  {reports > 0 && <span className="font-semibold text-flag">{reports} problem{reports > 1 ? 's' : ''} reported</span>}
+                  {reports > 0 && (
+                    <span className="font-semibold text-flag">
+                      {reports} problem{reports > 1 ? 's' : ''} reported
+                    </span>
+                  )}
                   {r.note && <span className="text-amber-700 dark:text-amber-300">Has a note</span>}
                 </div>
               </Link>
@@ -180,5 +213,17 @@ export default function Desk() {
         </div>
       )}
     </div>
+  )
+}
+
+function DutyLine({ department }: { department?: number | null }) {
+  const list = useOnDuty(department)
+  if (department == null || list === null) return null
+  const names = dutyText(list)
+  return (
+    <Link to="/schedule" className="mt-1 inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-link dark:text-slate-300">
+      <span className={`h-2 w-2 rounded-full ${names ? 'bg-green-500' : 'bg-slate-400'}`} />
+      {names ? `On duty now: ${names}` : 'Nobody on duty now'}
+    </Link>
   )
 }

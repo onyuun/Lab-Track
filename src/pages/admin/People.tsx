@@ -93,7 +93,9 @@ export default function People() {
   return (
     <div className="mx-auto max-w-5xl">
       <h1 className="font-display text-2xl font-bold text-slate-800 dark:text-white">People</h1>
-      <p className="mb-5 text-slate-500">Everyone signs up as a student. Make teachers, NAS and admins here, and fix anyone's name, ID number or program with Edit.</p>
+      <p className="mb-5 text-slate-500">
+        Everyone signs up as a student. Make teachers, NAS and admins here, and fix anyone's name, ID number or program with Edit.
+      </p>
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="-mx-4 overflow-x-auto px-4">
@@ -133,7 +135,9 @@ export default function People() {
                 <p className="truncate font-medium">
                   {personName(p)}
                   {p.id === session?.user.id && <span className="text-slate-400"> (you)</span>}
-                  <span className={`ml-2 rounded-full px-2 py-0.5 align-middle text-[10px] font-bold text-white ${ROLE_COLOR[p.role]}`}>{ROLE_LABEL[p.role]}</span>
+                  <span className={`ml-2 rounded-full px-2 py-0.5 align-middle text-[10px] font-bold text-white ${ROLE_COLOR[p.role]}`}>
+                    {ROLE_LABEL[p.role]}
+                  </span>
                 </p>
                 <p className="truncate text-sm text-slate-500">
                   {p.email}
@@ -170,11 +174,13 @@ export default function People() {
                     aria-label={`Lab of ${personName(p)}`}
                   >
                     <option value="">Pick a lab</option>
-                    {depts.filter((d) => !d.hidden || d.id === p.department_id).map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
+                    {depts
+                      .filter((d) => !d.hidden || d.id === p.department_id)
+                      .map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
                   </select>
                 )}
               </div>
