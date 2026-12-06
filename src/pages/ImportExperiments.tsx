@@ -5,7 +5,6 @@ import { inputClass, primaryButton } from '../components/Modal'
 import ItemPicker from '../components/ItemPicker'
 import { matchAll, parseManual, type DraftExperiment, type InventoryRef } from '../lib/manualParse'
 import type { ReadProgress } from '../lib/manualRead'
-import { MAX_PDF_MB } from '../lib/manuals'
 
 const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
 type Cls = { id: string; subject_code: string; section: string; department_id: number | null; manual_path: string | null; faculty_id: string }
@@ -94,16 +93,16 @@ export default function ImportExperiments() {
     setDrafts(null)
     try {
       const { readPdfPages } = await import('../lib/manualRead')
-      const { pages, ocrPages } = await readPdfPages(data, setProgress)
+      const { pages } = await readPdfPages(data, setProgress)
       setPageTexts(pages)
       const found = parseManual(pages)
       if (!found.length)
         throw new Error(
-          'No experiments found. LabTrack looks for headings like “Experiment No. 1”; this manual may use a different layout. Try “Read with AI”, or add experiments by hand.',
+          'No experiments found. Try ✨ Read with AI.',
         )
       show(
         found,
-        `Found ${found.length} experiment${found.length === 1 ? '' : 's'} in ${pages.length} pages${ocrPages ? ` (${ocrPages} scanned page${ocrPages === 1 ? '' : 's'} read with OCR)` : ''}.`,
+        `Found ${found.length} experiment${found.length === 1 ? '' : 's'} in ${pages.length} pages.`,
       )
     } catch (e) {
       setError((e as Error).message || 'Could not read that PDF.')
@@ -212,16 +211,12 @@ export default function ImportExperiments() {
       <div>
         <h1 className="font-display text-2xl font-bold text-slate-800 md:text-3xl dark:text-white">Import experiments</h1>
         <p className="text-slate-500">
-          {cls.subject_code} {cls.section} · Turn a lab manual PDF into experiments. You review everything before it's added.
+          {cls.subject_code} {cls.section} · You review everything before it's added.
         </p>
       </div>
 
       <section className={card}>
         <div className="space-y-4">
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            LabTrack looks for headings like “Experiment No. 1”, then the objectives and the materials list. The PDF is read on this device and isn't uploaded.
-            Scanned pages are read with OCR, which takes longer.
-          </p>
           <div className="flex flex-wrap gap-3">
             <label className={`${primaryButton} cursor-pointer ${reading ? 'pointer-events-none opacity-60' : ''}`}>
               Choose a PDF
@@ -260,7 +255,7 @@ export default function ImportExperiments() {
           {fileName && !reading && (
             <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-3 text-sm dark:bg-slate-700/50">
               <span className="min-w-0 truncate">
-                📄 <b>{fileName}</b> <span className="text-slate-500">· read on this device, not saved</span>
+                📄 <b>{fileName}</b>
               </span>
               <span className="flex shrink-0 gap-2">
                 {pageTexts && (
@@ -268,9 +263,8 @@ export default function ImportExperiments() {
                     onClick={readWithAi}
                     disabled={aiBusy}
                     className="rounded-full bg-brand px-3.5 py-1.5 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
-                    title="Sends the manual's text to Google Gemini (free). The file itself isn't uploaded."
                   >
-                    {aiBusy ? 'AI is reading…' : '✨ Read with AI'}
+                    {aiBusy ? 'Reading… (up to a minute)' : '✨ Read with AI'}
                   </button>
                 )}
                 <button onClick={clearAll} className="btn-soft" aria-label="Remove this PDF and the drafts">
@@ -279,12 +273,6 @@ export default function ImportExperiments() {
               </span>
             </div>
           )}
-          {pageTexts && (
-            <p className="text-xs text-slate-500">
-              Wrong materials? Try <b>✨ Read with AI</b>. It sends the manual's text to Google Gemini's free tier and gives you new drafts to check.
-            </p>
-          )}
-          <p className="text-xs text-slate-400">Manuals up to {MAX_PDF_MB} MB can also be attached to the class for students.</p>
         </div>
         {error && <p className="mt-4 text-sm text-flag">{error}</p>}
       </section>
