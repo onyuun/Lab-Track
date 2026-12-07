@@ -22,6 +22,7 @@ export type ClassRow = {
   section: string
   schedule: string
   room?: string | null
+  description?: string | null // the teacher's "About this class" note
   join_code: string
   faculty_id: string
   archived: boolean
