@@ -6,6 +6,7 @@ import { formatLabDate, isClosed, type ClassRow, type Experiment } from '../lib/
 import ManualCard from '../components/ManualCard'
 import { FlaskTile } from '../components/ClassCard'
 import EditClassDialog from '../components/class/EditClassDialog'
+import ClassDetailsDialog from '../components/class/ClassDetailsDialog'
 import GroupsCard from '../components/GroupsCard'
 import AttendanceTab from '../components/class/AttendanceTab'
 import GradesTab from '../components/class/GradesTab'
@@ -28,9 +29,11 @@ export default function ClassPage() {
   const overseer = profile?.role === 'admin' || profile?.role === 'nas'
   const [cls, setCls] = useState<ClassRow | null | undefined>(undefined)
   const [editing, setEditing] = useState(false)
+  const [details, setDetails] = useState(false)
   const [teacher, setTeacher] = useState<{
     full_name: string
     email: string
+    avatar_url?: string | null
   } | null>(null)
   const [members, setMembers] = useState<Member[]>([])
   const [experiments, setExperiments] = useState<(Experiment & { experiment_materials: { count: number }[] })[]>([])
@@ -63,7 +66,7 @@ export default function ClassPage() {
     setCls(data as ClassRow | null)
     if (!data) return
     const [{ data: t }, { data: m }, { data: e }] = await Promise.all([
-      supabase.from('profiles').select('full_name, email').eq('id', data.faculty_id).maybeSingle(),
+      supabase.from('profiles').select('full_name, email, avatar_url').eq('id', data.faculty_id).maybeSingle(),
       supabase.from('class_members').select('student_id, joined_at, profiles(full_name, email)').eq('class_id', id).order('joined_at'),
       supabase.from('experiments').select('*, experiment_materials(count)').eq('class_id', id).order('created_at'),
     ])
@@ -142,7 +145,7 @@ export default function ClassPage() {
         <div className="overflow-hidden rounded-2xl">
           <FlaskTile id={cls.id} icon={cls.icon} color={cls.color} size="h-16 w-16" big={false} />
         </div>
-        <div className="min-w-0 flex-1">
+        <button type="button" onClick={() => setDetails(true)} data-no-motion className="group min-w-0 flex-1 text-left" title="See room, schedule and teacher">
           <h1 className="truncate font-display text-2xl font-bold text-slate-800 md:text-3xl dark:text-white">
             {cls.subject_code} – {cls.section}
           </h1>
@@ -152,13 +155,15 @@ export default function ClassPage() {
             {cls.schedule && ` · ${cls.schedule}`}
             {!isOwner && teacher && ` · ${teacher.full_name || teacher.email}`}
           </p>
-        </div>
+          <span className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-link group-hover:underline">ⓘ Class details</span>
+        </button>
         {isOwner && !cls.archived && (
           <button onClick={() => setEditing(true)} className="btn-soft shrink-0">
             ✎ Edit class
           </button>
         )}
       </div>
+      {details && <ClassDetailsDialog cls={cls} teacher={teacher} onClose={() => setDetails(false)} />}
       {editing && (
         <EditClassDialog
           cls={cls}
