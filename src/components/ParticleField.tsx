@@ -16,15 +16,18 @@ export default function ParticleField({ className = '' }: { className?: string }
     const ctx = canvas.getContext('2d')
     if (!ctx) return
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
     let w = 0
     let h = 0
     let radius = 0
 
     // Points spread evenly on a sphere (Fibonacci spiral), plus a few loose ones drifting around it.
     const small = window.innerWidth < 640
-    const N = small ? 1400 : 3200
+    // Fewer dots on phones and slower computers so the page stays smooth.
+    const weak = (navigator.hardwareConcurrency || 4) <= 4
+    const N = small ? 650 : weak ? 1100 : 1700
     const pts: P[] = []
+    const styles = new Map<string, string>()
     const golden = Math.PI * (3 - Math.sqrt(5))
     for (let i = 0; i < N; i++) {
       const y = 1 - (i / (N - 1)) * 2
@@ -41,7 +44,7 @@ export default function ParticleField({ className = '' }: { className?: string }
         vy: 0,
         sx: (Math.random() - 0.5) * 3, // where it flies in from, in globe radii
         sy: (Math.random() - 0.5) * 3,
-        hue: 210 + Math.random() * 30,
+        hue: 210 + Math.round(Math.random() * 6) * 5,
       })
     }
 
@@ -133,7 +136,14 @@ export default function ParticleField({ className = '' }: { className?: string }
         const ty = (py - cy) / (h * 0.24)
         const clear = 0.3 + 0.7 * Math.min(1, tx * tx + ty * ty)
         const alpha = ((dark ? 0.3 : 0.25) + front * (dark ? 0.7 : 0.65)) * clear
-        ctx.fillStyle = `hsla(${p.hue}, 85%, ${light}%, ${alpha})`
+        // Colours are rounded and reused, so the browser isn't building thousands of new ones every frame.
+        const key = `${p.hue}|${Math.round(light / 4)}|${Math.round(alpha * 20)}`
+        let style = styles.get(key)
+        if (!style) {
+          style = `hsla(${p.hue}, 85%, ${Math.round(light / 4) * 4}%, ${Math.round(alpha * 20) / 20})`
+          styles.set(key, style)
+        }
+        ctx.fillStyle = style
         ctx.fillRect(px - size / 2, py - size / 2, size, size)
       }
       if (!still && visible) raf = requestAnimationFrame(draw)

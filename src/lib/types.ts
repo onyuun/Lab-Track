@@ -12,6 +12,7 @@ export type Profile = {
   department_id: number | null
   program_id?: number | null
   avatar_url?: string | null
+  deactivated_at?: string | null
 }
 
 export type ClassRow = {
@@ -21,6 +22,7 @@ export type ClassRow = {
   section: string
   schedule: string
   room?: string | null
+  description?: string | null // the teacher's "About this class" note
   join_code: string
   faculty_id: string
   archived: boolean
