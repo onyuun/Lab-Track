@@ -5,8 +5,19 @@ import Pager, { PAGE_SIZE } from '../components/Pager'
 import { searchTerm, useDebounced } from '../lib/useDebounced'
 import { useAuth } from '../auth/AuthProvider'
 import Modal, { inputClass, primaryButton } from '../components/Modal'
-import { isLow, LAB_COLORS, loadDepartments, loadLabSummary, loadLowStock, withStock, type Department, type LabColor, type InventoryItem, type LabSummary, type StockRow } from '../lib/inventory'
-
+import {
+  isLow,
+  LAB_COLORS,
+  loadDepartments,
+  loadLabSummary,
+  loadLowStock,
+  withStock,
+  type Department,
+  type LabColor,
+  type InventoryItem,
+  type LabSummary,
+  type StockRow,
+} from '../lib/inventory'
 
 // Inventory home: one card per lab.
 export default function Inventory() {
@@ -79,9 +90,7 @@ export default function Inventory() {
                     <p className="text-xs text-slate-500">no stock set</p>
                   </div>
                   {(low.get(d.id) ?? 0) > 0 && (
-                    <p className="col-span-3 rounded-full bg-red-50 py-1 text-sm font-semibold text-flag dark:bg-red-900/20">
-                      {low.get(d.id)} running low
-                    </p>
+                    <p className="col-span-3 rounded-full bg-red-50 py-1 text-sm font-semibold text-flag dark:bg-red-900/20">{low.get(d.id)} running low</p>
                   )}
                 </div>
               )}
@@ -164,7 +173,15 @@ function LabDialog({ lab, onClose, onSaved }: { lab: Department | null; onClose:
             <label className="mb-1 block text-sm font-semibold text-slate-600 dark:text-slate-300" htmlFor="lab-name">
               Lab name
             </label>
-            <input id="lab-name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Electronics Lab" maxLength={60} required />
+            <input
+              id="lab-name"
+              className={inputClass}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Electronics Lab"
+              maxLength={60}
+              required
+            />
           </div>
           <div>
             <label className="mb-1 block text-sm font-semibold text-slate-600 dark:text-slate-300" htmlFor="lab-code">
@@ -177,14 +194,21 @@ function LabDialog({ lab, onClose, onSaved }: { lab: Department | null; onClose:
               disabled={!!lab}
               onChange={(e) => {
                 setCodeTouched(true)
-                setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10))
+                setCode(
+                  e.target.value
+                    .toUpperCase()
+                    .replace(/[^A-Z0-9]/g, '')
+                    .slice(0, 10),
+                )
               }}
               placeholder="ECE"
               required
             />
           </div>
         </div>
-        <p className="-mt-2 text-xs text-slate-400">{lab ? 'The short code is used in links, so it stays the same.' : 'Used in links. It can’t be changed later.'}</p>
+        <p className="-mt-2 text-xs text-slate-400">
+          {lab ? 'The short code is used in links, so it stays the same.' : 'Used in links. It can’t be changed later.'}
+        </p>
         <div>
           <p className="mb-2 text-sm font-semibold text-slate-600 dark:text-slate-300">Card color</p>
           <div className="flex flex-wrap gap-2">
@@ -256,7 +280,7 @@ export function LabInventory() {
     else if (kind === 'low') {
       const ids = (await loadLowStock(dept.id)).map((r) => r.item_id)
       q = q.in('id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000'])
-    }    else if (kind !== 'all') q = q.eq('kind', kind)
+    } else if (kind !== 'all') q = q.eq('kind', kind)
     if (term) q = q.or(`name.ilike.*${term}*,asset_tags.ilike.*${term}*`)
     const { data, count } = await q.order('name').range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
     setRows(await withStock((data as InventoryItem[]) ?? []))
@@ -301,7 +325,11 @@ export function LabInventory() {
         <div className="-mx-4 overflow-x-auto px-4">
           <div className="inline-flex rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
             {FILTERS.map(([k, l]) => (
-              <button key={k} onClick={() => setKind(k)} className={`whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold ${kind === k ? 'bg-brand text-white' : 'text-slate-500'}`}>
+              <button
+                key={k}
+                onClick={() => setKind(k)}
+                className={`whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold ${kind === k ? 'bg-brand text-white' : 'text-slate-500'}`}
+              >
                 {l}
               </button>
             ))}
@@ -336,7 +364,11 @@ export function LabInventory() {
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
               {shown.map((r) => (
-                <tr key={r.id} onClick={admin ? () => setEditing(r) : undefined} className={admin ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/50' : ''}>
+                <tr
+                  key={r.id}
+                  onClick={admin ? () => setEditing(r) : undefined}
+                  className={admin ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/50' : ''}
+                >
                   <td className="px-5 py-3">
                     <p className="font-medium">
                       {r.name}{' '}
@@ -349,9 +381,7 @@ export function LabInventory() {
                       {r.asset_tags && ` · ${r.asset_tags}`}
                     </p>
                   </td>
-                  <td className="px-3 py-3 text-right">
-                    {r.total_qty === 0 ? <span className="text-amber-600">Not set</span> : `${r.total_qty} ${r.unit}`}
-                  </td>
+                  <td className="px-3 py-3 text-right">{r.total_qty === 0 ? <span className="text-amber-600">Not set</span> : `${r.total_qty} ${r.unit}`}</td>
                   <td className="hidden px-3 py-3 text-right sm:table-cell">{r.out_now || '–'}</td>
                   <td className="hidden px-3 py-3 text-right sm:table-cell">{r.reserved || '–'}</td>
                   <td className={`px-3 py-3 text-right font-semibold ${r.total_qty > 0 && (r.available === 0 || isLow(r)) ? 'text-flag' : 'text-brand'}`}>
@@ -430,8 +460,17 @@ function ItemEditor({ item, departmentId, onClose, onSaved }: { item: StockRow |
     <Modal title={item ? 'Edit item' : 'Add item'} onClose={onClose}>
       <form onSubmit={save} className="space-y-4">
         <div>
-          <label className={label} htmlFor="iname">Name</label>
-          <input id="iname" className={inputClass} placeholder="e.g. 7408 IC" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
+          <label className={label} htmlFor="iname">
+            Name
+          </label>
+          <input
+            id="iname"
+            className={inputClass}
+            placeholder="e.g. 7408 IC"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            required
+          />
         </div>
         <div className="flex gap-2">
           {(['component', 'equipment'] as const).map((k) => (
@@ -447,11 +486,22 @@ function ItemEditor({ item, departmentId, onClose, onSaved }: { item: StockRow |
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className={label} htmlFor="iqty">How many the lab has</label>
-            <input id="iqty" type="number" min={0} className={inputClass} value={form.total_qty} onChange={(e) => setForm({ ...form, total_qty: e.target.value })} />
+            <label className={label} htmlFor="iqty">
+              How many the lab has
+            </label>
+            <input
+              id="iqty"
+              type="number"
+              min={0}
+              className={inputClass}
+              value={form.total_qty}
+              onChange={(e) => setForm({ ...form, total_qty: e.target.value })}
+            />
           </div>
           <div>
-            <label className={label} htmlFor="iunit">Unit</label>
+            <label className={label} htmlFor="iunit">
+              Unit
+            </label>
             <input id="iunit" className={inputClass} value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
           </div>
         </div>
@@ -459,22 +509,44 @@ function ItemEditor({ item, departmentId, onClose, onSaved }: { item: StockRow |
           <label className={label} htmlFor="ilow">
             Warn me when only this many are left (optional)
           </label>
-          <input id="ilow" type="number" min={0} className={inputClass} placeholder="e.g. 5" value={form.low_stock_at} onChange={(e) => setForm({ ...form, low_stock_at: e.target.value })} />
+          <input
+            id="ilow"
+            type="number"
+            min={0}
+            className={inputClass}
+            placeholder="e.g. 5"
+            value={form.low_stock_at}
+            onChange={(e) => setForm({ ...form, low_stock_at: e.target.value })}
+          />
         </div>
         {form.kind === 'equipment' && (
           <div>
-            <label className={label} htmlFor="itags">Asset tags</label>
-            <input id="itags" className={inputClass} placeholder="e.g. DT-01, DT-02, DT-03" value={form.asset_tags} onChange={(e) => setForm({ ...form, asset_tags: e.target.value })} />
+            <label className={label} htmlFor="itags">
+              Asset tags
+            </label>
+            <input
+              id="itags"
+              className={inputClass}
+              placeholder="e.g. DT-01, DT-02, DT-03"
+              value={form.asset_tags}
+              onChange={(e) => setForm({ ...form, asset_tags: e.target.value })}
+            />
           </div>
         )}
         <div>
-          <label className={label} htmlFor="inotes">Notes (optional)</label>
-          <input id="inotes" className={inputClass} placeholder="e.g. Shelf B, top drawer" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+          <label className={label} htmlFor="inotes">
+            Notes (optional)
+          </label>
+          <input
+            id="inotes"
+            className={inputClass}
+            placeholder="e.g. Shelf B, top drawer"
+            value={form.notes}
+            onChange={(e) => setForm({ ...form, notes: e.target.value })}
+          />
         </div>
         {item && item.lost > 0 && (
-          <p className="text-sm text-slate-500">
-            {item.lost} recorded lost or damaged. Lower the total if they're gone for good.
-          </p>
+          <p className="text-sm text-slate-500">{item.lost} recorded lost or damaged. If they're gone for good, use Write off on the item's page.</p>
         )}
         {error && <p className="text-sm text-flag">{error}</p>}
         <div className="flex items-center justify-between pt-2">
