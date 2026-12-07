@@ -12,6 +12,7 @@ const CATS = [
   ['people', 'Roles'],
   ['inventory', 'Inventory'],
   ['labs', 'Labs'],
+  ['desk', 'Lab desk'],
   ['reports', 'Reports'],
   ['classes', 'Classes'],
 ] as const
@@ -47,7 +48,7 @@ export default function Audit() {
   return (
     <div className="mx-auto max-w-5xl">
       <h1 className="mb-1 font-display text-2xl font-bold text-slate-800 dark:text-white">Activity log</h1>
-      <p className="mb-5 text-slate-500">Every change to roles, stock, reports and classes, newest first. Nobody can edit this list.</p>
+      <p className="mb-5 text-slate-500">Every change to roles, stock, lab desk requests, reports and classes, newest first. Nobody can edit this list.</p>
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-2">
           {CATS.map(([k, label]) => (

@@ -27,11 +27,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(null)
       return
     }
-    const { data } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', s.user.id)
-      .maybeSingle()
+    const { data } = await supabase.from('profiles').select('*').eq('id', s.user.id).maybeSingle()
+    if ((data as Profile | null)?.deactivated_at) {
+      // The admin turned this account off: sign out and tell them on the sign-in page.
+      sessionStorage.setItem('labtrack:deactivated', '1')
+      await supabase.auth.signOut()
+      setProfile(null)
+      return
+    }
     setProfile(data as Profile | null)
   }, [])
 
@@ -51,9 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshProfile = useCallback(() => loadProfile(session), [loadProfile, session])
 
-  return (
-    <AuthContext.Provider value={{ session, profile, loading, refreshProfile }}>{children}</AuthContext.Provider>
-  )
+  return <AuthContext.Provider value={{ session, profile, loading, refreshProfile }}>{children}</AuthContext.Provider>
 }
 
 export const useAuth = () => useContext(AuthContext)

@@ -12,6 +12,7 @@ export type Profile = {
   department_id: number | null
   program_id?: number | null
   avatar_url?: string | null
+  deactivated_at?: string | null
 }
 
 export type ClassRow = {

@@ -13,6 +13,7 @@ type Row = EditablePerson & {
   role: Role
   department_id: number | null
   programs: { name: string } | null
+  deactivated_at?: string | null
 }
 
 const ROLES: { key: Role | 'all'; label: string }[] = [
@@ -46,7 +47,9 @@ export default function People() {
   const load = useCallback(async () => {
     let q = supabase
       .from('profiles')
-      .select('id, email, first_name, last_name, full_name, id_number, program_id, avatar_url, role, department_id, programs(name)', { count: 'exact' })
+      .select('id, email, first_name, last_name, full_name, id_number, program_id, avatar_url, role, department_id, deactivated_at, programs(name)', {
+        count: 'exact',
+      })
       .eq('email_verified', true)
     if (filter !== 'all') q = q.eq('role', filter)
     if (term) q = q.or(`full_name.ilike.*${term}*,email.ilike.*${term}*,id_number.ilike.*${term}*`)
@@ -78,6 +81,17 @@ export default function People() {
     loadDepartments().then(setDepts)
   }, [loadCounts])
 
+  const [confirming, setConfirming] = useState('')
+  async function setActive(p: Row, active: boolean) {
+    setSaving(p.id)
+    setError('')
+    const { error } = await supabase.rpc('admin_set_active', { p_user: p.id, p_active: active })
+    setSaving('')
+    setConfirming('')
+    if (error) setError(error.message)
+    load()
+  }
+
   async function change(p: Row, role: Role, department: number | null) {
     setSaving(p.id)
     setError('')
@@ -94,7 +108,7 @@ export default function People() {
     <div className="mx-auto max-w-5xl">
       <h1 className="font-display text-2xl font-bold text-slate-800 dark:text-white">People</h1>
       <p className="mb-5 text-slate-500">
-        Everyone signs up as a student. Make teachers, NAS and admins here, and fix anyone's name, ID number or program with Edit.
+        Everyone signs up as a student. Make teachers, NAS and admins here, fix anyone's name, ID number or program with Edit, or turn an account off with Deactivate.
       </p>
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -129,7 +143,10 @@ export default function People() {
       ) : (
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl bg-white shadow-sm dark:divide-slate-700 dark:bg-card-dark">
           {shown.map((p) => (
-            <li key={p.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+            <li
+              key={p.id}
+              className={`flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center ${p.deactivated_at ? 'bg-slate-50 dark:bg-slate-800/50' : ''}`}
+            >
               <Avatar url={p.avatar_url} name={p.full_name || p.email} className="hidden h-10 w-10 shrink-0 sm:flex" />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">
@@ -138,6 +155,11 @@ export default function People() {
                   <span className={`ml-2 rounded-full px-2 py-0.5 align-middle text-[10px] font-bold text-white ${ROLE_COLOR[p.role]}`}>
                     {ROLE_LABEL[p.role]}
                   </span>
+                  {p.deactivated_at && (
+                    <span className="ml-2 rounded-full bg-slate-300 px-2 py-0.5 align-middle text-[10px] font-bold text-slate-700 dark:bg-slate-600 dark:text-slate-200">
+                      DEACTIVATED
+                    </span>
+                  )}
                 </p>
                 <p className="truncate text-sm text-slate-500">
                   {p.email}
@@ -155,7 +177,7 @@ export default function People() {
                 <select
                   className="rounded-lg bg-slate-100 px-3 py-2 text-sm dark:bg-slate-700"
                   value={p.role}
-                  disabled={saving === p.id || p.id === session?.user.id}
+                  disabled={saving === p.id || p.id === session?.user.id || !!p.deactivated_at}
                   onChange={(e) => change(p, e.target.value as Role, p.department_id)}
                   aria-label={`Role of ${personName(p)}`}
                 >
@@ -183,6 +205,33 @@ export default function People() {
                       ))}
                   </select>
                 )}
+                {p.id !== session?.user.id &&
+                  (p.deactivated_at ? (
+                    <button
+                      onClick={() => setActive(p, true)}
+                      disabled={saving === p.id}
+                      className="rounded-lg px-3 py-2 text-sm font-semibold text-link hover:bg-brand-soft dark:hover:bg-slate-700"
+                    >
+                      Reactivate
+                    </button>
+                  ) : confirming === p.id ? (
+                    <span className="flex items-center gap-2 text-sm">
+                      <button onClick={() => setActive(p, false)} disabled={saving === p.id} className="rounded-lg bg-flag px-3 py-2 font-semibold text-white">
+                        Deactivate
+                      </button>
+                      <button onClick={() => setConfirming('')} className="px-2 py-2 text-slate-500 hover:underline">
+                        Cancel
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      onClick={() => setConfirming(p.id)}
+                      className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-400 hover:bg-red-50 hover:text-flag dark:hover:bg-slate-700"
+                      title="They can't sign in; their history stays"
+                    >
+                      Deactivate
+                    </button>
+                  ))}
               </div>
             </li>
           ))}
