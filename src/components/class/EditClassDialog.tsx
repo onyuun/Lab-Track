@@ -44,6 +44,7 @@ export default function EditClassDialog({ cls, onClose, onSaved }: { cls: ClassR
     section: cls.section,
     schedule: cls.schedule ?? '',
     room: cls.room ?? '',
+    description: cls.description ?? '',
   })
   const [icon, setIcon] = useState(cls.icon ?? '')
   const [color, setColor] = useState(cls.color ?? '')
@@ -63,6 +64,7 @@ export default function EditClassDialog({ cls, onClose, onSaved }: { cls: ClassR
         section: form.section.trim(),
         schedule: form.schedule.trim(),
         room: form.room.trim() || null,
+        description: form.description.trim() || null,
         icon: icon.trim() || null,
         color: color || null,
       })
@@ -103,6 +105,13 @@ export default function EditClassDialog({ cls, onClose, onSaved }: { cls: ClassR
           <input className={inputClass} placeholder="Section" value={form.section} onChange={set('section')} required maxLength={20} />
           <input className={inputClass} placeholder="Room, e.g. NGE 205" value={form.room} onChange={set('room')} maxLength={40} />
           <input className={inputClass} placeholder="Schedule (optional)" value={form.schedule} onChange={set('schedule')} maxLength={60} />
+          <textarea
+            className={`${inputClass} min-h-24 sm:col-span-3`}
+            placeholder="About this class (optional): what to bring, consultation hours, lab rules…"
+            value={form.description}
+            onChange={set('description')}
+            maxLength={1000}
+          />
         </div>
 
         <div>

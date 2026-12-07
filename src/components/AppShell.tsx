@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import Avatar from './Avatar'
 import Backdrop from './Backdrop'
@@ -109,7 +109,9 @@ export default function AppShell() {
             </p>
           )}
           <div key={location.pathname} className="animate-rise">
-            <Outlet />
+            <Suspense fallback={<p className="p-8 text-center text-slate-400">Loading…</p>}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>

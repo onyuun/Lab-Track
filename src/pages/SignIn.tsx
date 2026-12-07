@@ -17,7 +17,13 @@ export default function SignIn() {
   const [code, setCode] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const strong = newPassword.length >= 8 && /[A-Za-z]/.test(newPassword) && /\d/.test(newPassword)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(() => {
+    if (sessionStorage.getItem('labtrack:deactivated')) {
+      sessionStorage.removeItem('labtrack:deactivated')
+      return 'This account was turned off by the lab admin. Ask them if you think this is a mistake.'
+    }
+    return ''
+  })
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -66,7 +72,9 @@ export default function SignIn() {
         setError(
           error.message.includes('not confirmed')
             ? "Your email isn't verified yet. Go to Create an account and sign up again to get a new code."
-            : 'Wrong email or password.',
+            : error.message.toLowerCase().includes('banned')
+              ? 'This account was turned off by the lab admin. Ask them if you think this is a mistake.'
+              : 'Wrong email or password.',
         )
     }
     setBusy(false)
@@ -74,9 +82,7 @@ export default function SignIn() {
 
   return (
     <AuthLayout>
-      <h1 className="font-display text-3xl font-bold text-slate-800 md:text-4xl dark:text-white">
-        {forgot ? 'Reset your password' : 'Welcome back'}
-      </h1>
+      <h1 className="font-display text-3xl font-bold text-slate-800 md:text-4xl dark:text-white">{forgot ? 'Reset your password' : 'Welcome back'}</h1>
       <p className="mt-2 text-slate-500">
         {mode === 'forgot'
           ? "Enter your @cit.edu email and we'll send you a verification code."
@@ -112,7 +118,17 @@ export default function SignIn() {
             <PasswordInput value={newPassword} onChange={setNewPassword} placeholder="New password" autoComplete="new-password" />
             <p className="text-xs text-slate-400">At least 8 characters, with a letter and a number.</p>
             <div className="text-right">
-              <button type="button" disabled={busy} onClick={() => { setError(''); setNotice(''); setBusy(true); sendCode().finally(() => setBusy(false)) }} className="text-sm font-semibold text-link">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setError('')
+                  setNotice('')
+                  setBusy(true)
+                  sendCode().finally(() => setBusy(false))
+                }}
+                className="text-sm font-semibold text-link"
+              >
                 Send a new code
               </button>
             </div>
@@ -121,7 +137,15 @@ export default function SignIn() {
         {!forgot && <PasswordInput value={password} onChange={setPassword} placeholder="Password" autoComplete="current-password" />}
         {!forgot && (
           <div className="text-right">
-            <button type="button" onClick={() => { setMode('forgot'); setError(''); setNotice('') }} className="text-sm font-semibold text-link">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('forgot')
+                setError('')
+                setNotice('')
+              }}
+              className="text-sm font-semibold text-link"
+            >
               Forgot password?
             </button>
           </div>
@@ -137,7 +161,16 @@ export default function SignIn() {
 
       <p className="mt-8 text-center text-slate-500">
         {forgot ? (
-          <button onClick={() => { setMode('signin'); setError(''); setNotice(''); setCode(''); setNewPassword('') }} className="font-semibold text-link">
+          <button
+            onClick={() => {
+              setMode('signin')
+              setError('')
+              setNotice('')
+              setCode('')
+              setNewPassword('')
+            }}
+            className="font-semibold text-link"
+          >
             Back to sign in
           </button>
         ) : (
