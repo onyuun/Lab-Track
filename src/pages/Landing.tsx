@@ -1,14 +1,31 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import Backdrop from '../components/Backdrop'
-import ParticleField from '../components/ParticleField'
 import ThemeToggle from '../components/ThemeToggle'
-import { FlaskLogo, Wordmark } from '../components/Icons'
+import { FlaskLogo } from '../components/Icons'
 import Owl from '../components/Owl'
 import DepthDeck from '../components/DepthDeck'
+import { Cloud, Constellation, Moon, ShootingStar, Stars } from '../components/NightSky'
 
-// Public home page, shown before signing in. It tells the story of one lab day, stop by stop,
-// so a student, a teacher or another school can see how LabTrack works before signing up.
+// Public home page, shown before signing in. It opens on a storybook night sky with Tracky the owl
+// peeking up through the clouds, then tells the story of one lab day, stop by stop, on lab-notebook
+// paper, so a student, a teacher or another school can see how LabTrack works before signing up.
+
+/** A small hand-written note above a section title. */
+function Eyebrow({ children, className = 'text-center' }: { children: ReactNode; className?: string }) {
+  return <p className={`font-hand text-2xl font-bold text-brand md:text-[1.7rem] dark:text-brand-pastel ${className}`}>{children}</p>
+}
+
+/** Words with a hand-drawn wavy underline. */
+function Squiggle({ children, color = 'text-amber-400' }: { children: ReactNode; color?: string }) {
+  return (
+    <span className="relative inline-block whitespace-nowrap">
+      {children}
+      <svg aria-hidden viewBox="0 0 200 12" preserveAspectRatio="none" className={`absolute -bottom-2 left-0 h-3 w-full ${color}`}>
+        <path d="M2 8q12-7 24 0t24 0 24 0 24 0 24 0 24 0 24 0 24 0" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+      </svg>
+    </span>
+  )
+}
 
 /** A word with a dotted underline. Tap it to read what it means, tap again to fold it away. */
 function Term({ word, children }: { word: string; children: ReactNode }) {
@@ -238,12 +255,14 @@ function Journey() {
 
   return (
     <section ref={ref} id="lab-day" className="mx-auto max-w-6xl scroll-mt-6 px-6 pb-24">
-      <p className="text-center text-sm font-semibold tracking-widest text-brand uppercase">A lab day, in six stops</p>
-      <h2 className="mt-2 text-center font-display text-3xl font-bold text-slate-800 md:text-4xl dark:text-white">Follow one request from start to finish</h2>
+      <Eyebrow>a lab day, in six little stops</Eyebrow>
+      <h2 className="mt-1 text-center font-display text-3xl font-extrabold tracking-tight text-slate-800 md:text-4xl dark:text-white">
+        Follow one request from <Squiggle>start to finish</Squiggle>
+      </h2>
 
       {/* The track */}
       <div className="relative mx-auto mt-10 max-w-3xl">
-        <div className="absolute top-4 right-4 left-4 h-1 rounded-full bg-white/80 dark:bg-slate-700" />
+        <div className="absolute top-4 right-4 left-4 border-t-[3px] border-dashed border-brand-pastel dark:border-slate-600" />
         <div
           className="absolute top-4 left-4 h-1 rounded-full bg-brand transition-all duration-500"
           style={{ width: `calc(${(at / (STOPS.length - 1)) * 100}% - ${(at / (STOPS.length - 1)) * 2}rem)` }}
@@ -322,11 +341,42 @@ const AFTER = [
   'Admin reviews each charge before it goes to accounting',
 ]
 
-const WHY = [
-  ['📱', 'Works on any phone', 'A website, nothing to install. Students use the phone they already have.'],
-  ['🔔', 'Everyone stays in the loop', 'Notifications when a request is approved, items are due or a new experiment is posted.'],
-  ['🧪', 'Any lab, any subject', 'Admins add labs and inventories (Computer Engineering, Chemistry, Physics) without a programmer.'],
-  ['📊', 'Records you can hand in', 'Attendance, grades and charges export to Excel.'],
+// Little hand-drawn icons for the "why" stickers.
+const doodle = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
+const ICONS: Record<string, ReactNode> = {
+  phone: (
+    <svg viewBox="0 0 32 32" className="h-8 w-8" {...doodle}>
+      <rect x="9" y="3" width="14" height="26" rx="3.5" />
+      <path d="M14 7h4M15 25h2" />
+    </svg>
+  ),
+  bell: (
+    <svg viewBox="0 0 32 32" className="h-8 w-8" {...doodle}>
+      <path d="M9 22V15a7 7 0 0 1 14 0v7l2 2H7zM14 27a2.2 2.2 0 0 0 4 0M16 5v3" />
+      <path d="M26 9q2 3 0 6M6 9q-2 3 0 6" />
+    </svg>
+  ),
+  flask: (
+    <svg viewBox="0 0 32 32" className="h-8 w-8" {...doodle}>
+      <path d="M12 4h8M13 4v8L6 26a2 2 0 0 0 2 3h16a2 2 0 0 0 2-3L19 12V4" />
+      <path d="M9 21h14" />
+      <circle cx="14" cy="24" r="1" fill="currentColor" />
+      <circle cx="19" cy="25" r="1.4" fill="currentColor" />
+    </svg>
+  ),
+  sheet: (
+    <svg viewBox="0 0 32 32" className="h-8 w-8" {...doodle}>
+      <path d="M8 4h12l5 5v19H8z" />
+      <path d="M20 4v5h5M12 15h9M12 19h9M12 23h6" />
+    </svg>
+  ),
+}
+
+const WHY: { icon: string; title: string; text: string; tone: string; tilt: string; tape: string }[] = [
+  { icon: 'phone', title: 'Works on any phone', text: 'A website, nothing to install. Students use the phone they already have.', tone: 'bg-sky-50 text-sky-600 dark:bg-sky-950/40 dark:text-sky-300', tilt: '-rotate-2', tape: 'bg-amber-200/80' },
+  { icon: 'bell', title: 'Everyone stays in the loop', text: 'Notifications when a request is approved, items are due or a new experiment is posted.', tone: 'bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-300', tilt: 'rotate-1', tape: 'bg-pink-200/80' },
+  { icon: 'flask', title: 'Any lab, any subject', text: 'Admins add labs and inventories (Computer Engineering, Chemistry, Physics) without a programmer.', tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-300', tilt: '-rotate-1', tape: 'bg-sky-200/80' },
+  { icon: 'sheet', title: 'Records you can hand in', text: 'Attendance, grades and charges export to Excel.', tone: 'bg-violet-50 text-violet-600 dark:bg-violet-950/30 dark:text-violet-300', tilt: 'rotate-2', tape: 'bg-lime-200/80' },
 ]
 
 const SETUP = [
@@ -343,24 +393,32 @@ const TIPS = [
   'Teachers: import a whole lab manual in one go.',
 ]
 
-/** Tracky in the hero: watches the pointer; tap him for a hop and a tip. */
-function HeroOwl() {
+/** Tracky peeking up through the clouds: watches the pointer; tap him for a hop and a tip. */
+function PeekingOwl() {
   const [tip, setTip] = useState(-1)
   const [hop, setHop] = useState(0)
   useEffect(() => {
-    const t = setTimeout(() => setTip(0), 1400) // says hello once the page has settled
+    const t = setTimeout(() => setTip(0), 1600) // says hello once he has risen up
     return () => clearTimeout(t)
   }, [])
   return (
-    <div className="relative mx-auto mb-4 w-fit">
+    <div className="absolute bottom-0 left-1/2 z-10 w-[320px] -translate-x-1/2 sm:w-[400px] md:w-[500px]">
       {tip >= 0 && (
         <div
           key={tip}
-          className="absolute bottom-[92%] left-1/2 w-56 -translate-x-1/2 md:bottom-[88%] md:left-[62%] md:translate-x-0 animate-rise rounded-2xl rounded-bl-sm bg-white px-4 py-2.5 text-left text-sm font-medium text-slate-700 shadow-lg dark:bg-card-dark dark:text-slate-200"
+          className="absolute top-[6%] -right-[2%] z-20 w-36 md:top-[30%] md:right-auto md:left-[86%] animate-rise rounded-3xl rounded-bl-md bg-white px-3.5 py-2.5 text-left text-[13px] leading-snug font-medium text-slate-700 shadow-xl md:w-56 md:px-4 md:py-3 md:text-sm"
         >
           {TIPS[tip]}
         </div>
       )}
+      {/* "tap me" note, hand-written with a loopy arrow */}
+      <div aria-hidden className="absolute top-[20%] -left-[30%] hidden -rotate-6 text-indigo-100 md:block">
+        <p className="font-hand text-2xl">psst… tap me!</p>
+        <svg viewBox="0 0 120 60" className="ml-10 h-12 w-24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+          <path d="M6 6q10 40 50 34 22-4 12-18-10-8-14 6-2 16 54 24" />
+          <path d="M100 44l8 8-11 3" />
+        </svg>
+      </div>
       <button
         type="button"
         aria-label="Tracky the owl. Tap for a tip"
@@ -369,101 +427,135 @@ function HeroOwl() {
           setHop((h) => h + 1)
           setTip((t) => (t + 1) % TIPS.length)
         }}
-        className="block cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-brand"
+        className="owl-peek block w-full translate-y-[24%] cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-white"
       >
         <span key={hop} className={`block ${hop ? 'owl-hop' : ''}`}>
-          <Owl className="h-28 w-28 drop-shadow-xl md:h-36 md:w-36" animated watch />
+          <Owl className="h-auto w-full drop-shadow-[0_20px_40px_rgba(10,12,40,.45)]" animated watch />
         </span>
       </button>
     </div>
   )
 }
 
-export default function Landing() {
+const navLink = 'hidden rounded-full px-4 py-2 font-semibold text-indigo-100/90 hover:bg-white/10 hover:text-white md:inline-block'
+
+/** The storybook night sky at the top of the page. */
+function Hero() {
   return (
-    <div className="relative isolate min-h-full overflow-x-hidden">
-      <Backdrop strong />
+    <div className="px-3 pt-3 md:px-5 md:pt-5">
+      <div className="relative isolate mx-auto flex min-h-[800px] max-w-[1400px] flex-col overflow-hidden rounded-[2rem] bg-[radial-gradient(ellipse_at_70%_20%,#2d3480_0%,#1b1f5c_40%,#11143d_100%)] md:h-[max(840px,calc(100svh-40px))] md:max-h-[920px] md:min-h-0 md:rounded-[2.75rem]">
+        <Stars />
+        <ShootingStar className="top-[18%] right-[22%]" />
+        <Moon className="top-[66%] right-[7%] h-14 w-14 md:top-[30%] md:right-[11%] md:h-24 md:w-24" />
+        <Constellation shape="flask" className="top-[15%] left-[9%] hidden xl:block" />
+        <Constellation shape="tube" className="top-[12%] right-[9%] hidden xl:block" />
 
-      <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-        <Link to="/" className="flex items-center gap-2">
-          <FlaskLogo className="h-10 w-10" />
-          <Wordmark className="text-2xl" />
-        </Link>
-        <nav className="flex items-center gap-2">
-          <a
-            href="#lab-day"
-            className="hidden rounded-full px-4 py-2 font-semibold text-slate-600 hover:bg-white/70 md:inline-block dark:text-slate-200 dark:hover:bg-card-dark"
-          >
-            How it works
-          </a>
-          <a
-            href="#schools"
-            className="hidden rounded-full px-4 py-2 font-semibold text-slate-600 hover:bg-white/70 md:inline-block dark:text-slate-200 dark:hover:bg-card-dark"
-          >
-            For schools
-          </a>
-          <ThemeToggle />
-          <Link to="/sign-in" className="rounded-full px-5 py-2 font-semibold text-slate-600 hover:bg-white/70 dark:text-slate-200 dark:hover:bg-card-dark">
-            Sign in
+        {/* Clouds far back, drifting */}
+        <Cloud tint="dusk" className="sky-drift-slow top-[40%] -left-12 hidden w-40 md:block opacity-60 md:w-56" />
+        <Cloud tint="dusk" className="sky-drift top-[44%] -right-12 hidden w-44 md:block opacity-70 md:w-64" />
+        <Cloud tint="dusk" className="sky-drift top-[62%] left-[10%] hidden w-36 sm:block opacity-60 md:w-52" />
+        <Cloud tint="lilac" className="sky-drift-slow top-[64%] right-[6%] w-40 opacity-90 md:w-60" />
+
+        <header className="relative z-30 flex items-center justify-between px-5 py-5 md:px-8">
+          <Link to="/" className="flex items-center gap-2">
+            <FlaskLogo className="h-10 w-10" />
+            <span className="font-display text-2xl font-bold tracking-tight text-white">
+              Lab<span className="text-brand-pastel">Track</span>
+            </span>
           </Link>
-        </nav>
-      </header>
-
-      {/* Hero, over a globe of particles that moves out of the pointer's way */}
-      <div className="relative -mt-24 flex min-h-[92vh] items-center pt-24">
-        <ParticleField className="absolute inset-0 -z-10 h-full w-full" />
-        <section className="mx-auto max-w-4xl animate-rise px-6 py-16 text-center">
-          <HeroOwl />
-          <p className="mb-5 inline-block rounded-full bg-white/80 px-4 py-1 text-sm font-semibold text-brand shadow-sm dark:bg-card-dark">
-            Lab borrowing & inventory for schools
-          </p>
-          <h1 className="font-display text-4xl leading-tight font-bold text-slate-800 md:text-6xl dark:text-white">
-            The lab slip, <span className="text-brand dark:text-brand-pastel">gone digital.</span>
-          </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-lg text-slate-600 md:text-xl dark:text-slate-300">
-            Students request materials from their phones, the lab desk hands them out with a QR code, and every return, problem and charge is on record.
-          </p>
-          <div className="mt-9 flex flex-wrap justify-center gap-3">
-            <a
-              href="#lab-day"
-              className="rounded-full bg-brand px-7 py-3 font-semibold text-white shadow-lg shadow-blue-200 transition hover:-translate-y-0.5 hover:bg-brand-dark dark:shadow-none"
-            >
-              See how a lab day works ↓
+          <nav className="flex items-center gap-1 md:gap-2">
+            <a href="#lab-day" className={navLink}>
+              How it works
             </a>
+            <a href="#schools" className={navLink}>
+              For schools
+            </a>
+            <ThemeToggle className="text-indigo-200 hover:bg-white/10 hover:text-white dark:hover:bg-white/10" />
+            <Link to="/sign-in" className="rounded-full bg-white px-5 py-2 font-semibold text-indigo-950 shadow-lg shadow-indigo-950/30">
+              Sign in
+            </Link>
+          </nav>
+        </header>
+
+        <section className="relative z-20 mx-auto max-w-4xl animate-rise px-6 pt-6 text-center md:pt-10">
+          <h1 className="font-display text-[2.6rem] leading-[1.05] font-extrabold tracking-tight text-white md:text-7xl">
+            Every lab day has a <span className="text-amber-200">night owl</span> on watch
+          </h1>
+          <p className="mx-auto mt-5 max-w-xl text-lg text-indigo-100/85 md:text-xl">
+            Request materials from your phone, show a QR at the lab desk, and bring it all back. Tracky keeps the records, so paper slips can finally rest.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
             <Link
               to="/sign-up"
-              className="rounded-full border-2 border-brand bg-white/70 px-7 py-3 font-semibold text-brand transition hover:-translate-y-0.5 dark:border-brand-pastel dark:bg-transparent dark:text-brand-pastel"
+              className="rounded-full bg-white px-7 py-3 font-semibold text-indigo-950 shadow-xl shadow-indigo-950/40 transition hover:-translate-y-0.5"
             >
-              Create account
+              Create account →
             </Link>
+            <a href="#lab-day" className="font-semibold text-white underline decoration-amber-200 decoration-2 underline-offset-[6px] hover:text-amber-100">
+              See how a lab day works ›
+            </a>
           </div>
-          <p className="mt-4 text-sm text-slate-500">CIT students and staff: sign up with your @cit.edu email.</p>
+          <p className="mt-4 text-sm text-indigo-200/70">CIT students and staff: sign up with your @cit.edu email.</p>
         </section>
-      </div>
 
+        <PeekingOwl />
+
+        {/* The cloud bank in front of Tracky */}
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[15] h-40 md:h-48">
+          <Cloud tint="lilac" className="-bottom-10 -left-16 w-[46%] md:-bottom-16 md:w-[34%]" />
+          <Cloud tint="blue" className="-bottom-12 left-[18%] w-[44%] md:-bottom-20 md:left-[22%] md:w-[30%]" />
+          <Cloud tint="lilac" className="-right-16 -bottom-10 w-[46%] md:-bottom-16 md:w-[34%]" />
+          <Cloud tint="blue" className="right-[16%] -bottom-14 w-[46%] md:right-[22%] md:-bottom-24 md:w-[32%]" />
+          <Cloud tint="blue" className="-bottom-20 left-[30%] w-[40%] md:-bottom-28 md:left-[36%] md:w-[28%]" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function Landing() {
+  return (
+    <div className="notebook relative isolate min-h-full overflow-x-hidden">
+      <Hero />
+
+      <div className="h-20 md:h-28" />
       <Journey />
 
-      {/* Before and after */}
-      <section className="mx-auto max-w-5xl px-6 pb-24">
-        <h2 className="text-center font-display text-3xl font-bold text-slate-800 md:text-4xl dark:text-white">What changes</h2>
-        <div className="mt-10 grid gap-5 md:grid-cols-2">
-          <div className="rounded-3xl bg-white/60 p-7 backdrop-blur dark:bg-card-dark/70">
-            <p className="font-display font-semibold text-slate-500">With paper slips</p>
-            <ul className="mt-4 space-y-3">
+      {/* Before and after: a crumpled paper slip next to LabTrack */}
+      <section className="mx-auto max-w-5xl px-6 pb-28">
+        <Eyebrow>out with the old…</Eyebrow>
+        <h2 className="mt-1 text-center font-display text-3xl font-extrabold tracking-tight text-slate-800 md:text-4xl dark:text-white">
+          Goodbye, <Squiggle color="text-rose-300">paper slips</Squiggle>
+        </h2>
+        <div className="mt-12 grid items-start gap-10 md:grid-cols-2 md:gap-8">
+          <div className="ruled relative -rotate-2 rounded-sm px-7 pt-10 pb-8 shadow-[0_18px_30px_-12px_rgba(15,23,42,.25)] dark:opacity-90">
+            {/* tape */}
+            <span className="absolute -top-3 left-1/2 h-7 w-24 -translate-x-1/2 rotate-3 bg-amber-100/80 shadow-sm" />
+            {/* coffee ring */}
+            <span className="absolute right-6 bottom-6 h-20 w-20 rounded-full border-[6px] border-amber-800/10" />
+            <p className="font-hand text-3xl font-bold text-slate-700">Borrower’s slip №__</p>
+            <ul className="mt-3 space-y-[2px]">
               {BEFORE.map((t) => (
-                <li key={t} className="flex gap-3 text-slate-500">
-                  <span className="text-slate-300">✕</span>
+                <li key={t} className="font-hand text-2xl leading-[32px] text-slate-500 line-through decoration-rose-400/70 decoration-2">
                   {t}
                 </li>
               ))}
             </ul>
+            <span className="absolute -top-4 -right-3 rotate-12 rounded-md border-[3px] border-rose-400 px-2 py-0.5 font-display text-sm font-extrabold tracking-widest text-rose-400 uppercase">
+              Lost again
+            </span>
           </div>
-          <div className="rounded-3xl bg-white p-7 shadow-xl shadow-blue-200/50 dark:bg-card-dark dark:shadow-none">
-            <p className="font-display font-semibold text-brand dark:text-brand-pastel">With LabTrack</p>
+          <div className="relative rotate-1 rounded-3xl bg-white p-7 shadow-xl shadow-blue-200/60 md:mt-6 dark:bg-card-dark dark:shadow-none">
+            <div className="absolute -top-9 -right-4 w-20 rotate-12">
+              <Owl className="h-20 w-20" blink />
+            </div>
+            <p className="font-display text-lg font-bold text-brand dark:text-brand-pastel">With LabTrack</p>
             <ul className="mt-4 space-y-3">
               {AFTER.map((t) => (
                 <li key={t} className="flex gap-3 text-slate-700 dark:text-slate-200">
-                  <span className="text-emerald-500">✓</span>
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-600 dark:bg-emerald-900/40">
+                    ✓
+                  </span>
                   {t}
                 </li>
               ))}
@@ -472,24 +564,29 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Why */}
-      <section className="mx-auto max-w-6xl px-6 pb-24">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {WHY.map(([icon, title, text]) => (
-            <div key={title} className="lift rounded-2xl bg-white/85 p-6 shadow-sm backdrop-blur dark:bg-card-dark/90">
-              <span className="text-2xl">{icon}</span>
-              <p className="mt-3 font-display font-semibold text-slate-800 dark:text-white">{title}</p>
-              <p className="mt-1 text-sm text-slate-500">{text}</p>
+      {/* Why: stickers taped to the notebook */}
+      <section className="mx-auto max-w-6xl px-6 pb-28">
+        <Eyebrow>a few more nice things</Eyebrow>
+        <div className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
+          {WHY.map((w) => (
+            <div key={w.title} className={`relative ${w.tilt} rounded-2xl bg-white p-6 pt-8 shadow-lg shadow-slate-300/50 transition hover:rotate-0 dark:bg-card-dark dark:shadow-none`}>
+              <span className={`absolute -top-3 left-1/2 h-6 w-20 -translate-x-1/2 -rotate-2 ${w.tape}`} />
+              <span className={`inline-flex h-14 w-14 items-center justify-center rounded-2xl ${w.tone}`}>{ICONS[w.icon]}</span>
+              <p className="mt-4 font-display font-bold text-slate-800 dark:text-white">{w.title}</p>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{w.text}</p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* For schools */}
-      <section id="schools" className="mx-auto max-w-5xl scroll-mt-6 px-6 pb-24">
-        <div className="rounded-3xl bg-white p-8 shadow-xl shadow-blue-200/50 md:p-12 dark:bg-card-dark dark:shadow-none">
-          <p className="text-sm font-semibold tracking-widest text-brand uppercase">For schools</p>
-          <h2 className="mt-2 font-display text-3xl font-bold text-slate-800 dark:text-white">Bring LabTrack to your labs</h2>
+      {/* For schools, with Tracky perched on top */}
+      <section id="schools" className="mx-auto max-w-5xl scroll-mt-6 px-6 pb-28">
+        <div className="relative rounded-[2rem] bg-white p-8 pt-12 shadow-xl shadow-blue-200/50 md:p-12 dark:bg-card-dark dark:shadow-none">
+          <div className="absolute -top-16 right-10 md:right-16">
+            <Owl className="h-24 w-24" blink watch />
+          </div>
+          <Eyebrow className="text-left">for schools</Eyebrow>
+          <h2 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-slate-800 dark:text-white">Bring LabTrack to your labs</h2>
           <p className="mt-3 max-w-2xl text-slate-600 dark:text-slate-300">
             LabTrack started in the Computer Engineering lab at CIT. It runs on free-tier cloud services, so a school can try it without buying anything. Three
             things are needed to start:
@@ -497,7 +594,7 @@ export default function Landing() {
           <ol className="mt-8 grid gap-6 md:grid-cols-3">
             {SETUP.map(([title, text], i) => (
               <li key={title}>
-                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-soft font-display font-bold text-brand dark:bg-slate-700 dark:text-brand-pastel">
+                <span className="flex h-11 w-11 -rotate-6 items-center justify-center rounded-full border-2 border-dashed border-brand font-hand text-2xl font-bold text-brand dark:border-brand-pastel dark:text-brand-pastel">
                   {i + 1}
                 </span>
                 <p className="mt-3 font-display font-semibold text-slate-800 dark:text-white">{title}</p>
@@ -508,15 +605,27 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* Last call */}
-      <section className="mx-auto max-w-4xl px-6 pb-20">
-        <div className="rounded-3xl bg-gradient-to-br from-brand-pastel to-brand p-10 text-center text-white shadow-xl shadow-blue-200 dark:shadow-none">
-          <h2 className="font-display text-2xl font-bold md:text-3xl">Ready for your next lab?</h2>
-          <p className="mt-2 text-white/90">Sign up with your school email. Your teacher gives you the class code.</p>
-          <Link to="/sign-up" className="mt-6 inline-block rounded-full bg-white px-8 py-3 font-semibold text-brand transition hover:-translate-y-0.5">
-            Create account
+      {/* Last call: back to the night sky */}
+      <section className="mx-auto max-w-5xl px-6 pb-16">
+        <div className="relative isolate overflow-hidden rounded-[2rem] bg-[radial-gradient(ellipse_at_30%_0%,#2d3480,#11143d_75%)] px-8 pt-14 pb-28 text-center text-white md:pb-32">
+          <Stars count={40} seed={3} />
+          <Moon className="top-4 right-5 h-9 w-9 md:top-8 md:right-10 md:h-12 md:w-12" />
+          <h2 className="relative font-display text-3xl font-extrabold tracking-tight md:text-4xl">Ready for your next lab?</h2>
+          <p className="relative mt-2 text-indigo-100/85">Sign up with your school email. Your teacher gives you the class code.</p>
+          <Link
+            to="/sign-up"
+            className="relative mt-7 inline-block rounded-full bg-white px-8 py-3 font-semibold text-indigo-950 shadow-xl shadow-indigo-950/40 transition hover:-translate-y-0.5"
+          >
+            Create account →
           </Link>
+          <div className="absolute bottom-0 left-[8%] z-10 w-32 translate-y-[22%] md:left-[12%] md:w-40">
+            <Owl className="h-auto w-full -rotate-6" blink />
+          </div>
+          <Cloud tint="lilac" className="-bottom-14 -left-16 z-20 w-64" />
+          <Cloud tint="blue" className="-right-8 -bottom-12 z-20 w-72" />
+          <Cloud tint="blue" className="-bottom-16 left-[22%] z-20 w-64" />
         </div>
+        <p className="mt-8 text-center font-hand text-xl text-slate-400">made with care (and a lot of coffee) at CIT · hoot hoot</p>
       </section>
     </div>
   )
