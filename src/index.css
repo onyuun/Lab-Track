@@ -294,3 +294,11 @@ body {
   background-image: repeating-linear-gradient(to bottom, transparent 0 31px, rgb(96 165 250 / 0.35) 31px 32px);
   background-position: 0 14px;
 }
+.sun-spin {
+  animation: sun-spin 60s linear infinite;
+}
+@keyframes sun-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
