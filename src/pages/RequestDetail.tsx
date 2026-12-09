@@ -145,15 +145,22 @@ export default function RequestDetail() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      {staff ? (
-        <Link to="/desk" className="text-sm font-semibold text-link">
-          ← Back to lab desk
-        </Link>
-      ) : (
-        <Link to={`/classes/${req.class_id}/experiments/${req.experiment_id}`} className="text-sm font-semibold text-link">
-          ← Back to experiment
-        </Link>
-      )}
+      <div className="flex items-center justify-between gap-3">
+        {staff ? (
+          <Link to="/desk" className="text-sm font-semibold text-link">
+            ← Back to lab desk
+          </Link>
+        ) : (
+          <Link to={`/classes/${req.class_id}/experiments/${req.experiment_id}`} className="text-sm font-semibold text-link">
+            ← Back to experiment
+          </Link>
+        )}
+        {!['submitted', 'rejected', 'cancelled'].includes(req.status) && (
+          <Link to={`/requests/${req.id}/receipt`} className="btn-soft">
+            🧾 Receipt
+          </Link>
+        )}
+      </div>
 
       <section className={card}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

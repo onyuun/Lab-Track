@@ -1,7 +1,14 @@
 @import 'tailwindcss';
 
-/* Dark mode follows a `dark` class on <html>, toggled from the top bar. */
-@custom-variant dark (&:where(.dark, .dark *));
+/* Dark mode follows a `dark` class on <html>, toggled from the top bar.
+   Screen only: printed pages (receipts, the prep list) always come out light. */
+@custom-variant dark {
+  @media screen {
+    &:where(.dark, .dark *) {
+      @slot;
+    }
+  }
+}
 
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
@@ -79,6 +86,23 @@ html,
 body,
 #root {
   height: 100%;
+}
+
+/* Printing: only the page's own content, on white, full length. */
+@media print {
+  html,
+  body,
+  #root {
+    height: auto;
+    overflow: visible;
+    background: white;
+  }
+  .no-print {
+    display: none !important;
+  }
+  @page {
+    margin: 12mm;
+  }
 }
 
 body {

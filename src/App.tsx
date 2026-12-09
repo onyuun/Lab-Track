@@ -26,6 +26,8 @@ const ExperimentEditor = lazy(() => import('./pages/ExperimentEditor'))
 const ExperimentPage = lazy(() => import('./pages/ExperimentPage'))
 const RequestForm = lazy(() => import('./pages/RequestForm'))
 const RequestDetail = lazy(() => import('./pages/RequestDetail'))
+const Receipt = lazy(() => import('./pages/Receipt'))
+const Prep = lazy(() => import('./pages/Prep'))
 
 function PageLoading() {
   return <p className="p-8 text-center text-slate-400">Loading…</p>
@@ -64,6 +66,14 @@ export default function App() {
           <Route index element={<Home />} />
         </Route>
         <Route
+          path="/requests/:requestId/receipt"
+          element={
+            <RequireAuth>
+              <Receipt />
+            </RequireAuth>
+          }
+        />
+        <Route
           element={
             <RequireAuth>
               <AppShell />
@@ -72,6 +82,7 @@ export default function App() {
         >
           <Route path="/profile" element={<Profile />} />
           <Route path="/desk" element={<Desk />} />
+          <Route path="/prep" element={<Prep />} />
           <Route path="/charges" element={<Navigate to="/admin/reports" replace />} />
           <Route path="/admin" element={<Dashboard />} />
           <Route path="/admin/people" element={<People />} />

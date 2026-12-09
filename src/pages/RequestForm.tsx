@@ -4,6 +4,8 @@ import { supabase } from '../lib/supabase'
 import { inputClass, primaryButton } from '../components/Modal'
 import type { Experiment, Material } from '../lib/types'
 import ItemPicker from '../components/ItemPicker'
+import LabRulesAgreement from '../components/rules/LabRules'
+import { useAuth } from '../auth/AuthProvider'
 
 const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
 
@@ -13,6 +15,7 @@ type Row = { item_id: string | null; item_name: string; quantity: number; is_ext
 export default function RequestForm() {
   const { id: classId = '', expId = '' } = useParams()
   const navigate = useNavigate()
+  const { profile } = useAuth()
   const [exp, setExp] = useState<Experiment | null | undefined>(undefined)
   const [rows, setRows] = useState<Row[]>([])
   const [isFollowUp, setIsFollowUp] = useState(false)
@@ -72,6 +75,19 @@ export default function RequestForm() {
 
   if (exp === undefined) return <div className="mx-auto h-40 max-w-3xl animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
   if (exp === null) return <p className="mx-auto max-w-3xl text-slate-500">This experiment doesn't exist.</p>
+  if (profile && profile.rules_agreed_at === null)
+    return (
+      <div className="mx-auto max-w-3xl space-y-5">
+        <Link to={`/classes/${classId}/experiments/${expId}`} className="text-sm font-semibold text-link">
+          ← Back to experiment
+        </Link>
+        <div>
+          <h1 className="font-display text-2xl font-bold text-slate-800 md:text-3xl dark:text-white">Request materials</h1>
+          <p className="text-slate-500">{exp.title}</p>
+        </div>
+        <LabRulesAgreement />
+      </div>
+    )
 
   return (
     <form onSubmit={submit} className="mx-auto max-w-3xl space-y-5">
