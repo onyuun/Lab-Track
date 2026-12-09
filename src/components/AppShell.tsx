@@ -7,7 +7,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { ROLE_COLOR, ROLE_LABEL } from '../lib/types'
 import NotificationBell from './NotificationBell'
 import ThemeToggle from './ThemeToggle'
-import { ClockIcon, HistoryIcon, BoxIcon, ChargesIcon, ClassesIcon, DashboardIcon, DeskIcon, PeopleIcon, FlaskLogo, Wordmark, RequestsIcon } from './Icons'
+import { ClipboardIcon, ClockIcon, HistoryIcon, BoxIcon, ChargesIcon, ClassesIcon, DashboardIcon, DeskIcon, PeopleIcon, FlaskLogo, Wordmark, RequestsIcon } from './Icons'
 
 const studentNav = [
   { to: '/classes', label: 'Classes', icon: ClassesIcon },
@@ -15,6 +15,7 @@ const studentNav = [
 ]
 const nasNav = [
   { to: '/desk', label: 'Lab desk', icon: DeskIcon },
+  { to: '/prep', label: 'Prep list', icon: ClipboardIcon },
   { to: '/inventory', label: 'Inventory', icon: BoxIcon },
   { to: '/admin/reports', label: 'Reports', icon: ChargesIcon },
   { to: '/classes', label: 'Classes', icon: ClassesIcon },
@@ -27,6 +28,7 @@ const adminNav = [
   { to: '/inventory', label: 'Inventory', icon: BoxIcon },
   { to: '/admin/reports', label: 'Reports', icon: ChargesIcon },
   { to: '/desk', label: 'Lab desk', icon: DeskIcon },
+  { to: '/prep', label: 'Prep list', icon: ClipboardIcon },
   { to: '/schedule', label: 'NAS schedule', icon: ClockIcon },
   { to: '/admin/audit', label: 'Activity log', icon: HistoryIcon },
 ]
@@ -40,9 +42,9 @@ export default function AppShell() {
   const nav = role === 'admin' ? adminNav : role === 'nas' ? nasNav : studentNav
 
   return (
-    <div className="relative isolate flex h-full flex-col">
+    <div className="relative isolate flex h-full flex-col print:block print:h-auto">
       <Backdrop />
-      <header className="relative z-20 flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white/80 px-4 backdrop-blur md:px-6 dark:border-slate-700 dark:bg-card-dark/80">
+      <header className="no-print relative z-20 flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white/80 px-4 backdrop-blur md:px-6 dark:border-slate-700 dark:bg-card-dark/80">
         <div className="flex items-center gap-2">
           <FlaskLogo />
           <Wordmark />
@@ -78,11 +80,11 @@ export default function AppShell() {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 print:block">
         {/* Left icon rail on tablets and computers */}
         <nav
           aria-label="Main"
-          className="hidden w-20 shrink-0 flex-col border-r border-slate-200 bg-white pt-4 md:flex dark:border-slate-700 dark:bg-card-dark"
+          className="no-print hidden w-20 shrink-0 flex-col border-r border-slate-200 bg-white pt-4 md:flex dark:border-slate-700 dark:bg-card-dark"
         >
           {nav.map(({ to, label, icon: Icon }) => (
             <NavLink
@@ -101,9 +103,9 @@ export default function AppShell() {
           ))}
         </nav>
 
-        <main className="min-w-0 flex-1 overflow-y-auto px-4 py-6 pb-24 md:px-16 md:pb-8">
+        <main className="min-w-0 flex-1 overflow-y-auto px-4 py-6 pb-24 md:px-16 md:pb-8 print:overflow-visible print:p-0">
           {profile?.requested_role && profile.role === 'student' && (
-            <p className="mx-auto mb-6 max-w-6xl rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-slate-700 dark:text-amber-200">
+            <p className="no-print mx-auto mb-6 max-w-6xl rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-slate-700 dark:text-amber-200">
               Your {profile.requested_role === 'faculty' ? 'Teacher' : 'NAS'} request is waiting for a lab admin to approve it. Until then you see the student
               pages.
             </p>
@@ -117,7 +119,7 @@ export default function AppShell() {
       </div>
 
       {/* Bottom bar on phones */}
-      <nav className="fixed inset-x-0 bottom-0 flex h-16 border-t border-slate-200 bg-white md:hidden dark:border-slate-700 dark:bg-card-dark">
+      <nav className="no-print fixed inset-x-0 bottom-0 flex h-16 border-t border-slate-200 bg-white md:hidden dark:border-slate-700 dark:bg-card-dark">
         {nav.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}

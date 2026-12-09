@@ -79,3 +79,9 @@ export const ClockIcon = ({ className = base }: P) => (
     <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 5v4.6l3.5 2.1-1 1.7L11 12.7V7h2Z" />
   </svg>
 )
+
+export const ClipboardIcon = ({ className = base }: P) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+    <path d="M9 2h6a1 1 0 0 1 1 1v1h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V3a1 1 0 0 1 1-1Zm1 2v2h4V4h-4Zm-2.3 9.3L9 12l2 2 4-4 1.3 1.3-5.3 5.4-3.3-3.4Z" />
+  </svg>
+)

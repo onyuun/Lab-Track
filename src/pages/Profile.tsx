@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider'
 import Avatar from '../components/Avatar'
 import ProgramPicker, { type Program } from '../components/auth/ProgramPicker'
 import { inputClass, primaryButton } from '../components/Modal'
+import { RulesList } from '../components/rules/LabRules'
 import { ROLE_LABEL } from '../lib/types'
 import { loadDepartments, type Department } from '../lib/inventory'
 
@@ -202,6 +203,23 @@ export default function Profile() {
           </button>
         </div>
       </form>
+
+      {profile.role === 'student' && profile.rules_agreed_at !== undefined && (
+        <section className={card}>
+          <h2 className="font-display font-semibold text-slate-800 dark:text-white">Lab rules</h2>
+          <p className="mb-3 text-sm text-slate-500">
+            {profile.rules_agreed_at
+              ? `You agreed to the lab rules on ${new Date(profile.rules_agreed_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}.`
+              : "You'll be asked to agree to these before your group's first request."}
+          </p>
+          <details>
+            <summary className="cursor-pointer text-sm font-semibold text-link">Read the rules</summary>
+            <div className="mt-4">
+              <RulesList />
+            </div>
+          </details>
+        </section>
+      )}
     </div>
   )
 }

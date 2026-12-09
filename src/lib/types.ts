@@ -13,6 +13,8 @@ export type Profile = {
   program_id?: number | null
   avatar_url?: string | null
   deactivated_at?: string | null
+  rules_agreed_at?: string | null
+  rules_version?: number | null
 }
 
 export type ClassRow = {
