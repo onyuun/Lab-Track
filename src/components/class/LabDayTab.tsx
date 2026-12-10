@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useLive } from '../../lib/live'
 import { loadGroups, type GroupWithPeople } from '../../lib/groups'
@@ -21,7 +21,12 @@ const shiftDay = (d: string, n: number) => new Date(new Date(`${d}T12:00:00+08:0
 // Teacher's live view of one lab day: where every group's request stands, without asking the NAS.
 export default function LabDayTab({ classId, experiments }: { classId: string; experiments: Experiment[] }) {
   const today = todayPH()
-  const [day, setDay] = useState(today)
+  const [params, setParams] = useSearchParams()
+  const asked = params.get('day')
+  const day = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) && asked <= today ? asked : today
+  // The day lives in the address, so coming back from a request returns to the same day.
+  const setDay = (d: string) => setParams(d === today ? { tab: 'labday' } : { tab: 'labday', day: d }, { replace: true })
+  const backTo = { back: { to: `/classes/${classId}?tab=labday${day === today ? '' : `&day=${day}`}`, label: 'lab day' } }
   const [groups, setGroups] = useState<GroupWithPeople[] | null>(null)
   const [reqs, setReqs] = useState<Req[]>([])
   const [reports, setReports] = useState<Report[]>([])
@@ -168,6 +173,7 @@ export default function LabDayTab({ classId, experiments }: { classId: string; e
                       <li key={r.id}>
                         <Link
                           to={`/requests/${r.id}`}
+                          state={backTo}
                           className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2 text-sm hover:bg-brand-soft dark:bg-slate-800 dark:hover:bg-slate-700"
                         >
                           <span className="min-w-0 truncate">
