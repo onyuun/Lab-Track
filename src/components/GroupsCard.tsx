@@ -165,13 +165,30 @@ function GroupEditor({
       } else {
         const { error } = await supabase.from('groups').update({ name: name.trim() }).eq('id', groupId)
         if (error) throw error
-        const { error: del } = await supabase.from('group_members').delete().eq('group_id', groupId)
-        if (del) throw del
       }
-      if (picked.size) {
-        const { error } = await supabase.from('group_members').insert(
-          [...picked].map((id) => ({ group_id: groupId, class_id: classId, student_id: id, is_leader: id === leader })),
-        )
+      // Change only what changed, so members who stay keep their place (and their group's history).
+      const before = group?.members ?? []
+      const removed = before.filter((m) => !picked.has(m.student_id)).map((m) => m.student_id)
+      const added = [...picked].filter((id) => !before.some((m) => m.student_id === id))
+      const oldLeader = before.find((m) => m.is_leader)?.student_id ?? ''
+      // 1. Remove first: if the leader can't leave yet (a request in progress), nothing else changes.
+      if (removed.length) {
+        const { error } = await supabase.from('group_members').delete().eq('group_id', groupId).in('student_id', removed)
+        if (error) throw error
+      }
+      // 2. A new leader: the old one steps down first (one leader per group).
+      if (oldLeader && oldLeader !== leader && !removed.includes(oldLeader)) {
+        const { error } = await supabase.from('group_members').update({ is_leader: false }).eq('group_id', groupId).eq('student_id', oldLeader)
+        if (error) throw error
+      }
+      if (added.length) {
+        const { error } = await supabase
+          .from('group_members')
+          .insert(added.map((id) => ({ group_id: groupId, class_id: classId, student_id: id, is_leader: id === leader })))
+        if (error) throw error
+      }
+      if (leader && leader !== oldLeader && !added.includes(leader)) {
+        const { error } = await supabase.from('group_members').update({ is_leader: true }).eq('group_id', groupId).eq('student_id', leader)
         if (error) throw error
       }
       onSaved()
@@ -182,7 +199,7 @@ function GroupEditor({
   }
 
   async function remove() {
-    if (!group || !confirm(`Delete ${group.name}? Its material requests are deleted too.`)) return
+    if (!group || !confirm(`Delete ${group.name}? A group that has borrowed anything can't be deleted; rename it or move its members instead.`)) return
     setBusy(true)
     const { error } = await supabase.from('groups').delete().eq('id', group.id)
     if (error) {
