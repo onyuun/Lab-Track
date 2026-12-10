@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { useLive } from '../lib/live'
 import Pager, { PAGE_SIZE } from '../components/Pager'
 import StatusPill from '../components/requests/StatusPill'
-import { FINDING_COLUMNS, clearanceLabel, formatWhen, peso, withCharges, type Finding, type MaterialRequest, type RequestStatus } from '../lib/types'
+import { searchTerm, useDebounced } from '../lib/useDebounced'
+import { FINDING_COLUMNS, STATUS_LABEL, clearanceLabel, formatWhen, peso, withCharges, type Finding, type MaterialRequest, type RequestStatus } from '../lib/types'
 
 type Row = MaterialRequest & {
   experiments: { title: string } | null
@@ -33,11 +34,12 @@ export default function History() {
   const me = session?.user.id ?? ''
   const [groupIds, setGroupIds] = useState<string[] | null>(null)
   const [rows, setRows] = useState<Row[] | null>(null)
-  const [count, setCount] = useState(0)
   const [page, setPage] = useState(0)
   const [findings, setFindings] = useState<(Finding & { charge: number | null })[]>([])
   const [totals, setTotals] = useState<Totals | null>(null)
   const [problemsOnly, setProblemsOnly] = useState(false)
+  const [query, setQuery] = useState('')
+  const term = searchTerm(useDebounced(query)).toLowerCase()
 
   useEffect(() => {
     supabase
@@ -61,20 +63,17 @@ export default function History() {
       ? await supabase.from('request_findings').select(FINDING_COLUMNS).in('request_id', allReqs.map((r) => r.id)).order('created_at')
       : { data: [] }
     const f = await withCharges((fnd as unknown as Finding[]) ?? [])
-    const withProblems = [...new Set(f.map((x) => x.request_id))]
 
-    let q = supabase
+    // A student's groups borrow a few times a term, so the whole record is loaded once and searched here.
+    const { data } = await supabase
       .from('material_requests')
-      .select('*, experiments(title), groups(name), classes(subject_code, section), request_items(count)', { count: 'exact' })
+      .select('*, experiments(title), groups(name), classes(subject_code, section), request_items(count)')
       .in('group_id', groupIds)
       .order('created_at', { ascending: false })
-      .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
-    if (problemsOnly) q = q.in('id', withProblems.length ? withProblems : ['00000000-0000-0000-0000-000000000000'])
-    const { data, count: n } = await q
+      .limit(1000)
 
     setFindings(f)
     setRows((data as Row[]) ?? [])
-    setCount(n ?? 0)
     setTotals({
       borrowed: allReqs.filter((r) => r.released_at).length,
       cleared: allReqs.filter((r) => r.status === 'cleared').length,
@@ -83,18 +82,34 @@ export default function History() {
       // Only what was charged to this student (as leader) and sent to accounting.
       owed: f.filter((x) => x.charged_to === me && x.sent_at).reduce((s, x) => s + Number(x.charge ?? 0), 0),
     })
-  }, [groupIds, page, problemsOnly, me])
+  }, [groupIds, me])
 
   useEffect(() => {
     load()
   }, [load])
   useLive(load, 30000)
 
+  // Search and filter on the loaded record, then show 25 at a time.
+  const filtered = useMemo(() => {
+    const problemIds = new Set(findings.map((f) => f.request_id))
+    return (rows ?? []).filter((r) => {
+      if (problemsOnly && !problemIds.has(r.id)) return false
+      if (!term) return true
+      const items = findings.filter((f) => f.request_id === r.id).map((f) => f.item_name)
+      const hay = [r.experiments?.title, r.classes?.subject_code, r.classes?.section, r.groups?.name, r.code, STATUS_LABEL[r.status], ...items]
+        .join(' ')
+        .toLowerCase()
+      return term.split(/\s+/).every((w) => hay.includes(w))
+    })
+  }, [rows, findings, problemsOnly, term])
+  const shown = filtered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE)
+  useEffect(() => setPage(0), [term, problemsOnly])
+
   const tiles = totals && [
     { label: 'Times borrowed', value: String(totals.borrowed) },
-    { label: 'Cleared', value: String(totals.cleared), tone: 'text-green-600' },
-    { label: 'Items with problems', value: String(totals.problems), tone: totals.problems ? 'text-red-600' : '' },
-    { label: 'Charged to you', value: totals.owed ? peso(totals.owed) : '₱0', tone: totals.owed ? 'text-red-600' : 'text-green-600' },
+    { label: 'Cleared', value: String(totals.cleared), tone: 'text-green-600 dark:text-green-400' },
+    { label: 'Items with problems', value: String(totals.problems), tone: totals.problems ? 'text-red-600 dark:text-red-400' : '' },
+    { label: 'Charged to you', value: totals.owed ? peso(totals.owed) : '₱0', tone: totals.owed ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400' },
   ]
 
   return (
@@ -116,7 +131,8 @@ export default function History() {
         </p>
       )}
 
-      <div className="mb-4 inline-flex rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="inline-flex self-start rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
         {[false, true].map((p) => (
           <button
             key={String(p)}
@@ -130,16 +146,25 @@ export default function History() {
           </button>
         ))}
       </div>
+        <input
+          type="search"
+          className="w-full rounded-full bg-white px-5 py-2.5 text-sm shadow-sm outline-none focus:ring-2 focus:ring-brand-pastel sm:w-72 dark:bg-card-dark"
+          placeholder="Search experiment, item or code"
+          aria-label="Search history"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
 
       {rows === null ? (
         <div className="h-24 animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
-      ) : rows.length === 0 ? (
+      ) : shown.length === 0 ? (
         <div className="rounded-2xl bg-white p-8 text-center text-slate-400 shadow-sm dark:bg-card-dark">
-          {problemsOnly ? 'No problems on record. Nice work!' : groupIds?.length ? 'Nothing borrowed yet.' : "You're not in a group yet. Your teacher puts you in one."}
+          {term ? `Nothing matches “${query.trim()}”.` : problemsOnly ? 'No problems on record. Nice work!' : groupIds?.length ? 'Nothing borrowed yet.' : "You're not in a group yet. Your teacher puts you in one."}
         </div>
       ) : (
         <div className="space-y-3">
-          {rows.map((r) => {
+          {shown.map((r) => {
             const mine = findings.filter((f) => f.request_id === r.id)
             return (
               <Link key={r.id} to={`/requests/${r.id}`} className="block rounded-2xl bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-card-dark">
@@ -161,7 +186,7 @@ export default function History() {
                           {f.quantity} × {f.item_name} <span className="text-slate-400">({f.problem})</span>
                         </span>
                         <span
-                          className={`text-xs font-semibold ${f.dismissed_at ? 'text-green-600' : f.sent_at ? 'text-red-600' : 'text-amber-600'}`}
+                          className={`text-xs font-semibold ${f.dismissed_at ? 'text-green-600 dark:text-green-400' : f.sent_at ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-300'}`}
                         >
                           {clearanceLabel(f)}
                           {f.sent_at && f.charged_to === me && f.charge != null && ` · ${peso(f.charge)}`}
@@ -170,7 +195,7 @@ export default function History() {
                     ))}
                   </ul>
                 ) : (
-                  <p className={`mt-2 text-xs font-semibold ${r.status === 'cleared' ? 'text-green-600' : 'text-slate-400'}`}>
+                  <p className={`mt-2 text-xs font-semibold ${r.status === 'cleared' ? 'text-green-600 dark:text-green-400' : 'text-slate-400'}`}>
                     {r.status === 'cleared' ? '✓ ' : ''}
                     {PLAIN[r.status] ?? ''}
                   </p>
@@ -180,7 +205,7 @@ export default function History() {
           })}
         </div>
       )}
-      <Pager page={page} total={count} onPage={setPage} />
+      <Pager page={page} total={filtered.length} onPage={setPage} />
     </div>
   )
 }
