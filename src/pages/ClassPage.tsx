@@ -10,12 +10,13 @@ import ClassDetailsDialog from '../components/class/ClassDetailsDialog'
 import GroupsCard from '../components/GroupsCard'
 import AttendanceTab from '../components/class/AttendanceTab'
 import GradesTab from '../components/class/GradesTab'
+import LabDayTab from '../components/class/LabDayTab'
 import MyRecord from '../components/class/MyRecord'
 import EndClassCard from '../components/class/EndClassCard'
 import Announcements from '../components/class/Announcements'
 import { experimentNumber, sortExperiments } from '../lib/experiments'
 
-type Tab = 'overview' | 'attendance' | 'grades' | 'record'
+type Tab = 'overview' | 'labday' | 'attendance' | 'grades' | 'record'
 
 type Member = {
   student_id: string
@@ -46,6 +47,7 @@ export default function ClassPage() {
     isOwner || isAdmin
       ? [
           { t: 'overview', label: 'Overview' },
+          { t: 'labday', label: 'Lab day' },
           { t: 'attendance', label: 'Attendance' },
           { t: 'grades', label: 'Grades' },
         ]
@@ -203,6 +205,7 @@ export default function ClassPage() {
         </div>
       )}
 
+      {tab === 'labday' && <LabDayTab classId={cls.id} experiments={active} />}
       {tab === 'attendance' && (
         <AttendanceTab
           classId={cls.id}
