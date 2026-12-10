@@ -6,7 +6,7 @@ Laboratory borrowing and inventory tracking for CIT. LabTrack replaces the paper
 
 ## What each role can do
 
-- **Students:** join classes with a code, see announcements, grades and attendance, and report missing or broken items during a lab.
+- **Students:** join classes with a code, see announcements, grades and attendance, report missing or broken items during a lab, follow lab day on a "Today in the lab" card with a return countdown (plus a reminder 15 minutes before items are due), and see their whole borrowing record on My lab history.
 - **Group leaders:** agree to the lab rules once, request materials from the lab's inventory, show a QR code at the lab desk, track the request until it's checked, and print a borrow receipt (or save it as a PDF).
 - **Teachers:** create classes and experiments (with lab manuals), make groups, take attendance, grade per experiment, export to Excel, and end classes at the end of the term.
 - **NAS:** see a prep list of what upcoming labs need (with stock warnings), then work the lab desk: scan or type a request code, approve, release with asset tags and a return time, and check returns.

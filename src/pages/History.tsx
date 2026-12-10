@@ -1,0 +1,186 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../auth/AuthProvider'
+import { useLive } from '../lib/live'
+import Pager, { PAGE_SIZE } from '../components/Pager'
+import StatusPill from '../components/requests/StatusPill'
+import { FINDING_COLUMNS, clearanceLabel, formatWhen, peso, withCharges, type Finding, type MaterialRequest, type RequestStatus } from '../lib/types'
+
+type Row = MaterialRequest & {
+  experiments: { title: string } | null
+  groups: { name: string } | null
+  classes: { subject_code: string; section: string } | null
+  request_items: { count: number }[]
+}
+type Totals = { borrowed: number; cleared: number; problems: number; waiting: number; owed: number }
+
+// What each finished or running request means for the group's clearance, when nothing was found wrong.
+const PLAIN: Partial<Record<RequestStatus, string>> = {
+  submitted: 'Not borrowed yet',
+  approved: 'Not picked up yet',
+  released: 'Items are with the group',
+  returned: 'Being checked by the NAS',
+  cleared: 'Cleared, nothing owed',
+  flagged: 'Problem found, see the request',
+  rejected: 'Not borrowed',
+  cancelled: 'Not borrowed',
+}
+
+// Student's record of everything their groups borrowed, across every class, and whether each is cleared.
+export default function History() {
+  const { session } = useAuth()
+  const me = session?.user.id ?? ''
+  const [groupIds, setGroupIds] = useState<string[] | null>(null)
+  const [rows, setRows] = useState<Row[] | null>(null)
+  const [count, setCount] = useState(0)
+  const [page, setPage] = useState(0)
+  const [findings, setFindings] = useState<(Finding & { charge: number | null })[]>([])
+  const [totals, setTotals] = useState<Totals | null>(null)
+  const [problemsOnly, setProblemsOnly] = useState(false)
+
+  useEffect(() => {
+    supabase
+      .from('group_members')
+      .select('group_id')
+      .eq('student_id', me)
+      .then(({ data }) => setGroupIds(((data as { group_id: string }[]) ?? []).map((x) => x.group_id)))
+  }, [me])
+
+  const load = useCallback(async () => {
+    if (!groupIds) return
+    if (!groupIds.length) {
+      setRows([])
+      setTotals({ borrowed: 0, cleared: 0, problems: 0, waiting: 0, owed: 0 })
+      return
+    }
+    // Every finding on the groups' requests (few per student), for the totals and the "with problems" filter.
+    const { data: all } = await supabase.from('material_requests').select('id, status, released_at').in('group_id', groupIds)
+    const allReqs = (all as { id: string; status: string; released_at: string | null }[]) ?? []
+    const { data: fnd } = allReqs.length
+      ? await supabase.from('request_findings').select(FINDING_COLUMNS).in('request_id', allReqs.map((r) => r.id)).order('created_at')
+      : { data: [] }
+    const f = await withCharges((fnd as unknown as Finding[]) ?? [])
+    const withProblems = [...new Set(f.map((x) => x.request_id))]
+
+    let q = supabase
+      .from('material_requests')
+      .select('*, experiments(title), groups(name), classes(subject_code, section), request_items(count)', { count: 'exact' })
+      .in('group_id', groupIds)
+      .order('created_at', { ascending: false })
+      .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
+    if (problemsOnly) q = q.in('id', withProblems.length ? withProblems : ['00000000-0000-0000-0000-000000000000'])
+    const { data, count: n } = await q
+
+    setFindings(f)
+    setRows((data as Row[]) ?? [])
+    setCount(n ?? 0)
+    setTotals({
+      borrowed: allReqs.filter((r) => r.released_at).length,
+      cleared: allReqs.filter((r) => r.status === 'cleared').length,
+      problems: f.length,
+      waiting: f.filter((x) => !x.sent_at && !x.dismissed_at).length,
+      // Only what was charged to this student (as leader) and sent to accounting.
+      owed: f.filter((x) => x.charged_to === me && x.sent_at).reduce((s, x) => s + Number(x.charge ?? 0), 0),
+    })
+  }, [groupIds, page, problemsOnly, me])
+
+  useEffect(() => {
+    load()
+  }, [load])
+  useLive(load, 30000)
+
+  const tiles = totals && [
+    { label: 'Times borrowed', value: String(totals.borrowed) },
+    { label: 'Cleared', value: String(totals.cleared), tone: 'text-green-600' },
+    { label: 'Items with problems', value: String(totals.problems), tone: totals.problems ? 'text-red-600' : '' },
+    { label: 'Charged to you', value: totals.owed ? peso(totals.owed) : '₱0', tone: totals.owed ? 'text-red-600' : 'text-green-600' },
+  ]
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <h1 className="mb-1 font-display text-2xl font-bold text-slate-800 dark:text-white">My lab history</h1>
+      <p className="mb-5 text-slate-500">Everything your groups borrowed, in every class, and whether it's cleared.</p>
+
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {(tiles ?? Array.from({ length: 4 }, () => null)).map((t, i) => (
+          <div key={i} className="rounded-2xl bg-white p-4 shadow-sm dark:bg-card-dark">
+            <p className={`font-display text-2xl font-bold ${t?.tone || 'text-slate-800 dark:text-white'}`}>{t ? t.value : '–'}</p>
+            <p className="text-xs font-semibold text-slate-500">{t?.label ?? ' '}</p>
+          </div>
+        ))}
+      </div>
+      {totals && totals.waiting > 0 && (
+        <p className="mb-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/30 dark:text-amber-200">
+          {totals.waiting} item{totals.waiting > 1 ? 's are' : ' is'} waiting for the admin to review. You'll get a notification when it's decided.
+        </p>
+      )}
+
+      <div className="mb-4 inline-flex rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
+        {[false, true].map((p) => (
+          <button
+            key={String(p)}
+            onClick={() => {
+              setProblemsOnly(p)
+              setPage(0)
+            }}
+            className={`rounded-full px-5 py-1.5 text-sm font-semibold ${problemsOnly === p ? 'bg-brand text-white' : 'text-slate-500'}`}
+          >
+            {p ? 'With problems' : 'All'}
+          </button>
+        ))}
+      </div>
+
+      {rows === null ? (
+        <div className="h-24 animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
+      ) : rows.length === 0 ? (
+        <div className="rounded-2xl bg-white p-8 text-center text-slate-400 shadow-sm dark:bg-card-dark">
+          {problemsOnly ? 'No problems on record. Nice work!' : groupIds?.length ? 'Nothing borrowed yet.' : "You're not in a group yet. Your teacher puts you in one."}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {rows.map((r) => {
+            const mine = findings.filter((f) => f.request_id === r.id)
+            return (
+              <Link key={r.id} to={`/requests/${r.id}`} className="block rounded-2xl bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-card-dark">
+                <div className="flex items-start gap-4">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-display font-semibold text-slate-800 dark:text-white">{r.experiments?.title}</p>
+                    <p className="truncate text-sm text-slate-500">
+                      {r.classes?.subject_code} {r.classes?.section} · {r.groups?.name} · {r.request_items[0]?.count ?? 0} items ·{' '}
+                      {formatWhen(r.released_at ?? r.created_at)}
+                    </p>
+                  </div>
+                  <StatusPill status={r.status} />
+                </div>
+                {mine.length ? (
+                  <ul className="mt-3 space-y-1.5">
+                    {mine.map((f) => (
+                      <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800">
+                        <span className="min-w-0">
+                          {f.quantity} × {f.item_name} <span className="text-slate-400">({f.problem})</span>
+                        </span>
+                        <span
+                          className={`text-xs font-semibold ${f.dismissed_at ? 'text-green-600' : f.sent_at ? 'text-red-600' : 'text-amber-600'}`}
+                        >
+                          {clearanceLabel(f)}
+                          {f.sent_at && f.charged_to === me && f.charge != null && ` · ${peso(f.charge)}`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className={`mt-2 text-xs font-semibold ${r.status === 'cleared' ? 'text-green-600' : 'text-slate-400'}`}>
+                    {r.status === 'cleared' ? '✓ ' : ''}
+                    {PLAIN[r.status] ?? ''}
+                  </p>
+                )}
+              </Link>
+            )
+          })}
+        </div>
+      )}
+      <Pager page={page} total={count} onPage={setPage} />
+    </div>
+  )
+}
