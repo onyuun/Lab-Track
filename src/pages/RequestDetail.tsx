@@ -13,6 +13,9 @@ import { dutyText, useOnDuty } from '../lib/duty'
 import {
   isStaff,
   peso,
+  FINDING_COLUMNS,
+  clearanceLabel,
+  withCharges,
   type Finding,
   formatWhen,
   personName,
@@ -97,9 +100,10 @@ export default function RequestDetail() {
         .eq('group_id', r.group_id)
         .eq('student_id', me ?? '')
         .maybeSingle(),
-      supabase.from('request_findings').select('*').eq('request_id', requestId).order('created_at'),
+      supabase.from('request_findings').select(FINDING_COLUMNS).eq('request_id', requestId).order('created_at'),
     ])
-    setFindings((fnd as Finding[]) ?? [])
+    // NAS accounts get no amounts back, only each item's status.
+    setFindings(profile?.role === 'nas' ? ((fnd as unknown as Finding[]) ?? []) : await withCharges((fnd as unknown as Finding[]) ?? []))
     setItems((it as RequestItem[]) ?? [])
     const reps = (rep as IssueReport[]) ?? []
     setReports(reps)
@@ -107,7 +111,7 @@ export default function RequestDetail() {
     const ids = [...new Set([r.requested_by, ...reps.map((x) => x.reported_by), ...(r.pickup_checked_by ? [r.pickup_checked_by] : [])])]
     const { data: p } = await supabase.from('profiles').select('id, full_name, email, id_number').in('id', ids)
     setPeople(new Map(((p as Person[]) ?? []).map((x) => [x.id, x])))
-  }, [requestId, me])
+  }, [requestId, me, profile?.role])
 
   useEffect(() => {
     load()
@@ -245,12 +249,18 @@ export default function RequestDetail() {
                 <div className="shrink-0 text-right">
                   {f.sent_at ? (
                     <>
-                      <p className="font-semibold">{peso(f.charge)}</p>
-                      <p className="text-xs text-brand">Sent to accounting</p>
+                      {f.charge != null ? (
+                        <>
+                          <p className="font-semibold">{peso(f.charge)}</p>
+                          <p className="text-xs text-brand">Sent to accounting</p>
+                        </>
+                      ) : (
+                        <p className="text-xs font-semibold text-flag">{clearanceLabel(f)}</p>
+                      )}
                     </>
                   ) : f.dismissed_at ? (
                     <>
-                      <p className="text-xs font-semibold text-slate-500">Dismissed by admin</p>
+                      <p className="text-xs font-semibold text-slate-500">{profile?.role === 'nas' ? clearanceLabel(f) : 'Dismissed by admin'}</p>
                       {f.admin_note && <p className="text-xs text-slate-500">{f.admin_note}</p>}
                     </>
                   ) : (
@@ -318,7 +328,7 @@ export default function RequestDetail() {
                   <ReportCard
                     report={r}
                     reporter={personName(people.get(r.reported_by))}
-                    charge={findings.find((f) => f.report_id === r.id)?.charge}
+                    charge={findings.find((f) => f.report_id === r.id)?.charge ?? undefined}
                     onOpen={
                       profile?.role === 'nas' && !r.resolution && ['approved', 'released', 'returned'].includes(req.status) ? () => setResolving(r) : undefined
                     }
