@@ -21,6 +21,7 @@ const SignUp = lazy(() => import('./pages/SignUp'))
 const Classes = lazy(() => import('./pages/Classes'))
 const ClassPage = lazy(() => import('./pages/ClassPage'))
 const Requests = lazy(() => import('./pages/Requests'))
+const History = lazy(() => import('./pages/History'))
 const ImportExperiments = lazy(() => import('./pages/ImportExperiments'))
 const ExperimentEditor = lazy(() => import('./pages/ExperimentEditor'))
 const ExperimentPage = lazy(() => import('./pages/ExperimentPage'))
@@ -100,6 +101,7 @@ export default function App() {
           <Route path="/classes/:id/experiments/:expId/edit" element={<ExperimentEditor />} />
           <Route path="/classes/:id/experiments/:expId/request" element={<RequestForm />} />
           <Route path="/requests" element={<Requests />} />
+          <Route path="/history" element={<History />} />
           <Route path="/requests/:requestId" element={<RequestDetail />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

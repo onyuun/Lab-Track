@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import type { ClassRow } from '../lib/types'
 import ClassCard from '../components/ClassCard'
+import TodayCard from '../components/student/TodayCard'
 import Modal, { inputClass, primaryButton } from '../components/Modal'
 import { labsFor, loadDepartments, type Department } from '../lib/inventory'
 
@@ -13,7 +14,7 @@ const dashedCard =
   'flex h-28 items-center justify-center rounded-2xl border-4 border-dashed border-slate-300 font-display text-xl font-semibold text-slate-400 hover:border-slate-400 hover:text-slate-500 dark:border-slate-600'
 
 export default function Classes() {
-  const { profile } = useAuth()
+  const { profile, session } = useAuth()
   const navigate = useNavigate()
   const isFaculty = profile?.role === 'faculty'
   const overseer = profile?.role === 'nas' || profile?.role === 'admin' // sees every class, teaches none
@@ -86,6 +87,7 @@ export default function Classes() {
 
   return (
     <div className="mx-auto max-w-6xl">
+      {profile?.role === 'student' && !past && session && <TodayCard userId={session.user.id} />}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-lg font-semibold text-slate-500">
           {past ? 'Past classes' : profile?.role === 'nas' ? 'Classes in your lab' : overseer ? 'All classes' : isFaculty ? 'Classes you teach' : 'Active Classes'}

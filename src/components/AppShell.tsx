@@ -12,6 +12,7 @@ import { ClipboardIcon, ClockIcon, HistoryIcon, BoxIcon, ChargesIcon, ClassesIco
 const studentNav = [
   { to: '/classes', label: 'Classes', icon: ClassesIcon },
   { to: '/requests', label: 'Requests', icon: RequestsIcon },
+  { to: '/history', label: 'History', icon: HistoryIcon },
 ]
 const nasNav = [
   { to: '/desk', label: 'Lab desk', icon: DeskIcon },
