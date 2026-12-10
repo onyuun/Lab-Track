@@ -1,3 +1,4 @@
+import { useBack } from '../lib/back'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -9,6 +10,7 @@ import { formatLabDate, type Experiment, type Material } from '../lib/types'
 const card = 'rounded-2xl bg-white p-6 shadow-sm dark:bg-card-dark'
 
 export default function ExperimentPage() {
+  const cameFrom = useBack()
   const { id: classId = '', expId = '' } = useParams()
   const { session, profile } = useAuth()
   const [exp, setExp] = useState<Experiment | null | undefined>(undefined)
@@ -41,8 +43,8 @@ export default function ExperimentPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <Link to={`/classes/${classId}`} className="text-sm font-semibold text-link">
-        ← Back to class
+      <Link to={cameFrom?.to ?? `/classes/${classId}`} className="text-sm font-semibold text-link">
+        ← Back to {cameFrom?.label ?? 'class'}
       </Link>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>

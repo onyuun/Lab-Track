@@ -1,3 +1,4 @@
+import { useBackTo } from '../../lib/back'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import jsQR from 'jsqr'
@@ -8,6 +9,7 @@ const ID = /requests\/([0-9a-f-]{36})/i
 
 // NAS: scan a group's QR code with the camera, or type its 6-letter code.
 export default function ScanDialog({ onClose }: { onClose: () => void }) {
+  const backState = useBackTo('lab desk')
   const navigate = useNavigate()
   const video = useRef<HTMLVideoElement>(null)
   const [camError, setCamError] = useState('')
@@ -33,7 +35,7 @@ export default function ScanDialog({ onClose }: { onClose: () => void }) {
         if (m) {
           stopped = true
           onClose()
-          navigate(`/requests/${m[1]}`)
+          navigate(`/requests/${m[1]}`, { state: backState })
           return
         }
       }
@@ -66,7 +68,7 @@ export default function ScanDialog({ onClose }: { onClose: () => void }) {
     const id = (data as { id: string }[] | null)?.[0]?.id
     if (!id) return setError('No request has that code.')
     onClose()
-    navigate(`/requests/${id}`)
+    navigate(`/requests/${id}`, { state: backState })
   }
 
   return (

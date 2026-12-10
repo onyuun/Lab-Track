@@ -1,3 +1,4 @@
+import { useBackTo } from '../lib/back'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
@@ -18,6 +19,7 @@ type Note = {
 // The bell: newest notifications and the unread count. New ones arrive instantly (Realtime, with a
 // 20-second check as backup), pop up as a toast, and tell open pages to reload.
 export default function NotificationBell({ userId }: { userId: string }) {
+  const backState = useBackTo('previous page')
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [notes, setNotes] = useState<Note[]>([])
@@ -97,7 +99,7 @@ export default function NotificationBell({ userId }: { userId: string }) {
       await supabase.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', n.id)
       load()
     }
-    if (n.link) navigate(n.link)
+    if (n.link) navigate(n.link, { state: backState })
   }
 
   return (

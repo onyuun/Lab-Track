@@ -1,3 +1,4 @@
+import { useBackTo } from '../lib/back'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -26,6 +27,7 @@ const TABS: { key: string; label: string; statuses: RequestStatus[]; empty: stri
 
 // The NAS on duty works through requests stage by stage.
 export default function Desk() {
+  const backState = useBackTo('lab desk')
   const [rows, setRows] = useState<Row[] | null>(null)
   const [people, setPeople] = useState<Map<string, Person>>(new Map())
   const [tab, setTab] = useState('new')
@@ -46,7 +48,7 @@ export default function Desk() {
       .order('created_at', { ascending: false })
       .limit(1)
     const id = (data as { id: string }[] | null)?.[0]?.id
-    if (id) navigate(`/requests/${id}`)
+    if (id) navigate(`/requests/${id}`, { state: backState })
     else setCodeError('No request has that code.')
   }
   const [scanning, setScanning] = useState(false)
@@ -186,7 +188,7 @@ export default function Desk() {
             const leader = people.get(r.requested_by)
             const reports = r.issue_reports[0]?.count ?? 0
             return (
-              <Link key={r.id} to={`/requests/${r.id}`} className="block rounded-2xl bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-card-dark">
+              <Link key={r.id} to={`/requests/${r.id}`} state={backState} className="block rounded-2xl bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-card-dark">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-display font-semibold text-slate-800 dark:text-white">

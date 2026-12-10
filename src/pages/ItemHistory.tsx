@@ -1,3 +1,4 @@
+import { useBack, useBackTo } from '../lib/back'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -31,6 +32,8 @@ type Loss = { id: string; problem: string; quantity: number; created_at: string;
 
 // Who borrowed this item, when, and which asset tags they got.
 export default function ItemHistory() {
+  const cameFrom = useBack()
+  const backState = useBackTo('item history')
   const { itemId = '' } = useParams()
   const [item, setItem] = useState<(InventoryItem & { departments: { code: string } | null }) | null | undefined>(undefined)
   const [rows, setRows] = useState<Row[] | null>(null)
@@ -101,8 +104,8 @@ export default function ItemHistory() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      <Link to={item ? `/inventory/${item.departments?.code.toLowerCase() ?? ''}` : '/inventory'} className="text-sm font-semibold text-link">
-        ← Back to inventory
+      <Link to={cameFrom?.to ?? (item ? `/inventory/${item.departments?.code.toLowerCase() ?? ''}` : '/inventory')} className="text-sm font-semibold text-link">
+        ← Back to {cameFrom?.label ?? 'inventory'}
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -148,7 +151,7 @@ export default function ItemHistory() {
           <ul className="space-y-1 text-sm">
             {losses.map((l) => (
               <li key={l.id}>
-                <Link to={`/requests/${l.request_id}`} className="hover:text-link">
+                <Link to={`/requests/${l.request_id}`} state={backState} className="hover:text-link">
                   {l.quantity} {l.problem} · {formatWhen(l.created_at)}
                   {l.dismissed_at && <span className="text-slate-400"> (dismissed)</span>}
                 </Link>
@@ -181,6 +184,7 @@ export default function ItemHistory() {
               <li key={r.id}>
                 <Link
                   to={`/requests/${m.id}`}
+                  state={backState}
                   className="flex flex-col gap-2 rounded-2xl bg-white p-5 shadow-sm transition hover:shadow-md sm:flex-row sm:items-center sm:justify-between dark:bg-card-dark"
                 >
                   <div className="min-w-0">

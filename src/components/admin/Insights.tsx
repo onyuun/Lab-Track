@@ -1,3 +1,4 @@
+import { useBackTo } from '../../lib/back'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -69,6 +70,7 @@ function BarList({ rows, empty }: { rows: { label: string; sub?: string; value: 
 
 // Analytics for the Admin: borrowing trend, busy hours, items, charges and late returns.
 export default function Insights({ depts }: { depts: Department[] }) {
+  const backState = useBackTo('dashboard')
   const [range, setRange] = useState<(typeof RANGES)[number]['key']>('30')
   const [from, setFrom] = useState(iso(new Date(Date.now() - 30 * 864e5)))
   const [to, setTo] = useState(iso(new Date()))
@@ -299,7 +301,7 @@ export default function Insights({ depts }: { depts: Department[] }) {
                 <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-700">
                   {data.overdue.map((o) => (
                     <li key={o.id}>
-                      <Link to={`/requests/${o.id}`} className="flex items-center justify-between gap-3 py-2 text-sm hover:text-link">
+                      <Link to={`/requests/${o.id}`} state={backState} className="flex items-center justify-between gap-3 py-2 text-sm hover:text-link">
                         <span className="min-w-0 truncate">
                           <span className="font-medium">{o.group_name}</span> · {o.class_label}
                           {!lab && <span className="text-slate-400"> · {labName(o.dept)}</span>}

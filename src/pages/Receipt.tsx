@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import QRCode from 'qrcode'
 import { supabase } from '../lib/supabase'
 import { FlaskLogo, Wordmark } from '../components/Icons'
@@ -38,6 +38,7 @@ const when = (iso: string | null) =>
 
 // A printable borrow slip for one request. "Save as PDF" in the print window makes the PDF.
 export default function Receipt() {
+  const location = useLocation()
   const { requestId = '' } = useParams()
   const [r, setR] = useState<Receipt | null | undefined>(undefined)
   const [error, setError] = useState('')
@@ -85,7 +86,7 @@ export default function Receipt() {
   return (
     <div className="min-h-full bg-slate-100 py-6 print:bg-white print:py-0">
       <div className="no-print mx-auto mb-4 flex max-w-[210mm] items-center justify-between gap-3 px-4">
-        <Link to={`/requests/${r.id}`} className="text-sm font-semibold text-link">
+        <Link to={`/requests/${r.id}`} state={location.state} className="text-sm font-semibold text-link">
           ← Back to request
         </Link>
         <button onClick={() => window.print()} className="rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
