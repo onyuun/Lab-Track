@@ -28,7 +28,7 @@ export default function Classes() {
   const [classes, setClasses] = useState<ClassRow[] | null>(null)
   const [error, setError] = useState('')
   const [dialog, setDialog] = useState<'join' | 'create' | null>(null)
-  const term = searchTerm(useDebounced(query))
+  const term = searchTerm(useDebounced(overseer ? query : ''))
 
   const load = useCallback(async () => {
     // Security rules only return the classes this person teaches or has joined.
@@ -74,6 +74,14 @@ export default function Classes() {
 
   const chip = (on: boolean) =>
     `rounded-full px-4 py-1.5 text-sm font-semibold ${on ? 'bg-brand text-white' : 'bg-white text-slate-500 shadow-sm dark:bg-card-dark'}`
+  // Teachers and students have a handful of classes, so their search runs on the page.
+  const mine = !overseer ? query.trim().toLowerCase() : ''
+  const shown =
+    classes && mine
+      ? classes.filter((c) =>
+          [c.subject_code, c.subject_name, c.section, c.schedule, c.room, c.profiles?.full_name].some((x) => x?.toLowerCase().includes(mine)),
+        )
+      : classes
   const teacherName = teacherId && classes?.[0]?.faculty_id === teacherId ? classes[0].profiles?.full_name || classes[0].profiles?.email : ''
 
   return (
@@ -82,6 +90,17 @@ export default function Classes() {
         <h2 className="font-display text-lg font-semibold text-slate-500">
           {past ? 'Past classes' : profile?.role === 'nas' ? 'Classes in your lab' : overseer ? 'All classes' : isFaculty ? 'Classes you teach' : 'Active Classes'}
         </h2>
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+          {!overseer && (
+            <input
+              type="search"
+              className="w-full rounded-full bg-white px-5 py-2 text-sm shadow-sm outline-none sm:w-64 dark:bg-card-dark"
+              placeholder="Search classes"
+              aria-label="Search classes"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          )}
         <div className="inline-flex rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
           {[false, true].map((p) => (
             <button
@@ -92,6 +111,7 @@ export default function Classes() {
               {p ? 'Past' : 'Active'}
             </button>
           ))}
+        </div>
         </div>
       </div>
       {error && <p className="mb-4 text-flag">{error}</p>}
@@ -129,8 +149,8 @@ export default function Classes() {
       <div className="grid gap-5 md:grid-cols-2">
         {classes === null
           ? [0, 1].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />)
-          : classes.map((c) => <ClassCard key={c.id} c={c} showTeacher={overseer} />)}
-        {!overseer && !past && (
+          : shown!.map((c) => <ClassCard key={c.id} c={c} showTeacher={overseer} />)}
+        {!overseer && !past && !mine && (
           <button onClick={() => setDialog(isFaculty ? 'create' : 'join')} className={dashedCard}>
             {isFaculty ? '+ Create class' : '+ Join class'}
           </button>
@@ -140,6 +160,7 @@ export default function Classes() {
       {overseer && <Pager page={page} total={count} onPage={setPage} />}
       {overseer && classes?.length === 0 && <p className="mt-6 text-sm text-slate-400">No classes match.</p>}
 
+      {!overseer && mine && shown?.length === 0 && <p className="mt-6 text-sm text-slate-400">No classes match “{query.trim()}”.</p>}
       {classes?.length === 0 && !overseer && past && <p className="text-sm text-slate-400">No ended classes.</p>}
       {classes?.length === 0 && !overseer && !past && (
         <p className="mt-6 text-sm text-slate-400">
