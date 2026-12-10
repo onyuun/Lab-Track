@@ -228,12 +228,50 @@ body {
   }
 }
 
+/* LabTrack scroll bars: thin, rounded, pastel blue thumb on a clear track. */
+@media screen {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-brand-pastel) 85%, transparent) transparent;
+  }
+  .dark * {
+    scrollbar-color: color-mix(in srgb, var(--color-brand) 55%, transparent) transparent;
+  }
+  /* Safari (and older Chrome) read these instead. */
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-brand-pastel);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-brand);
+  }
+  .dark ::-webkit-scrollbar-thumb {
+    background-color: color-mix(in srgb, var(--color-brand) 60%, transparent);
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
 /* Scrolls sideways when needed, without showing a scrollbar (tab rows). */
 .no-scrollbar {
   scrollbar-width: none;
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+/* Sideways rows fade at the right edge so it's clear there's more to swipe to. */
+.fade-right {
+  mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
 }
 
 /* Home page night sky (src/components/NightSky.tsx) */
