@@ -29,7 +29,7 @@ type Receipt = {
   handled_by: string | null
   checked_by: string | null
   items: { name: string; quantity: number; asset_tags: string; is_extra: boolean }[]
-  findings: { item_name: string; problem: 'missing' | 'damaged'; quantity: number; charge: number; sent: boolean; dismissed: boolean }[]
+  findings: { item_name: string; problem: 'missing' | 'damaged'; quantity: number; charge: number | null; sent: boolean; dismissed: boolean }[]
   reports: { item_name: string; kind: 'missing' | 'broken'; timing: string | null; resolution: string | null }[]
 }
 
@@ -79,7 +79,8 @@ export default function Receipt() {
     ['Returned', r.returned_at],
     ['Checked', r.checked_at, r.checked_by ?? undefined],
   ]
-  const charged = r.findings.filter((f) => f.sent).reduce((a, f) => a + Number(f.charge), 0)
+  // charge is null for NAS accounts: they see only whether each item is cleared.
+  const charged = r.findings.filter((f) => f.sent).reduce((a, f) => a + Number(f.charge ?? 0), 0)
 
   return (
     <div className="min-h-full bg-slate-100 py-6 print:bg-white print:py-0">
@@ -204,7 +205,7 @@ export default function Receipt() {
                   Found on return: {f.item_name} × {f.quantity} ({f.problem})
                   <span className="text-slate-500">
                     {' · '}
-                    {f.sent ? `charged ${peso(f.charge)}` : f.dismissed ? 'dismissed, no charge' : 'waiting for admin review'}
+                    {f.sent ? (f.charge != null ? `charged ${peso(f.charge)}` : "charged to the leader's account") : f.dismissed ? 'cleared, no charge' : 'waiting for admin review'}
                   </span>
                 </li>
               ))}

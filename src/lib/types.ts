@@ -1,3 +1,5 @@
+import { supabase } from './supabase'
+
 export type Role = 'student' | 'faculty' | 'nas' | 'admin'
 
 export type Profile = {
@@ -156,7 +158,7 @@ export type Finding = {
   item_name: string
   problem: 'missing' | 'damaged'
   quantity: number
-  charge: number
+  charge: number | null
   note: string
   charged_to: string
   recorded_by: string
@@ -168,6 +170,26 @@ export type Finding = {
   admin_note: string
   created_at: string
 }
+
+// Every column of request_findings except charge: the amount is read through finding_charges,
+// which gives NAS accounts nothing (they see only whether an item is cleared).
+export const FINDING_COLUMNS =
+  'id, request_id, item_name, problem, quantity, note, charged_to, recorded_by, settled, created_at, report_id, sent_at, sent_by, item_id, dismissed_at, dismissed_by, admin_note'
+
+/** Fills in each finding's peso amount where the signed-in user may see it (never for NAS). */
+export async function withCharges<T extends { id: string }>(rows: T[]): Promise<(T & { charge: number | null })[]> {
+  const ids = rows.map((r) => r.id)
+  const amounts = new Map<string, number>()
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await supabase.rpc('finding_charges', { p_ids: ids.slice(i, i + 200) })
+    ;((data as { id: string; charge: number }[]) ?? []).forEach((x) => amounts.set(x.id, Number(x.charge)))
+  }
+  return rows.map((r) => ({ ...r, charge: amounts.get(r.id) ?? null }))
+}
+
+/** A finding's clearance status, in words, without any amount. */
+export const clearanceLabel = (f: { sent_at: string | null; dismissed_at: string | null }) =>
+  f.sent_at ? "Charged to leader's account" : f.dismissed_at ? 'Cleared, no charge' : 'Waiting for admin review'
 
 export const peso = (n: number) => `₱${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 

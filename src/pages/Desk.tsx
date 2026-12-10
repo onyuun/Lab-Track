@@ -21,7 +21,7 @@ const TABS: { key: string; label: string; statuses: RequestStatus[]; empty: stri
   { key: 'ready', label: 'To hand out', statuses: ['approved'], empty: 'Nothing waiting at the counter.' },
   { key: 'out', label: 'Out now', statuses: ['released'], empty: 'No items are out with groups.' },
   { key: 'check', label: 'To check', statuses: ['returned'], empty: 'No returns waiting to be checked.' },
-  { key: 'done', label: 'Done (latest 50)', statuses: ['cleared', 'flagged', 'rejected', 'cancelled'], empty: 'Nothing finished yet.' },
+  { key: 'done', label: 'Done', statuses: ['cleared', 'flagged', 'rejected', 'cancelled'], empty: 'Nothing finished yet.' },
 ]
 
 // The NAS on duty works through requests stage by stage.

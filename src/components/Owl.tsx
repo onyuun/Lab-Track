@@ -10,20 +10,38 @@ export default function Owl({ className = 'h-10 w-10', animated = false, blink =
   const svg = useRef<SVGSVGElement>(null)
   const pupils = useRef<SVGGElement>(null)
 
-  // Pupils lean toward the pointer, a few units at most.
+  // Pupils lean toward the pointer, a few units at most. Listens to both mouse and pointer moves
+  // on the document (capture phase, so nothing on the page can swallow them) and eases the pupils
+  // there on each animation frame through the SVG transform attribute, which always repaints,
+  // whether or not the window has focus.
   useEffect(() => {
     if (!watch || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const move = (e: PointerEvent) => {
+    let tx = 0, ty = 0, x = 0, y = 0, frame = 0
+    const tick = () => {
+      x += (tx - x) * 0.25
+      y += (ty - y) * 0.25
+      pupils.current?.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)})`)
+      frame = Math.abs(tx - x) + Math.abs(ty - y) > 0.02 ? requestAnimationFrame(tick) : 0
+    }
+    const move = (e: MouseEvent) => {
       const box = svg.current?.getBoundingClientRect()
-      if (!box || !pupils.current) return
+      if (!box || !box.width) return
       const dx = e.clientX - (box.left + box.width / 2)
       const dy = e.clientY - (box.top + box.height * 0.47)
       const d = Math.hypot(dx, dy) || 1
       const k = Math.min(1, d / 300) * 5
-      pupils.current.style.transform = `translate(${(dx / d) * k}px, ${(dy / d) * k}px)`
+      tx = (dx / d) * k
+      ty = (dy / d) * k
+      if (!frame) frame = requestAnimationFrame(tick)
     }
-    window.addEventListener('pointermove', move, { passive: true })
-    return () => window.removeEventListener('pointermove', move)
+    const opts = { passive: true, capture: true }
+    document.addEventListener('pointermove', move, opts)
+    document.addEventListener('mousemove', move, opts)
+    return () => {
+      document.removeEventListener('pointermove', move, opts)
+      document.removeEventListener('mousemove', move, opts)
+      cancelAnimationFrame(frame)
+    }
   }, [watch])
 
   const body = `owl-b-${id}`
@@ -56,8 +74,8 @@ export default function Owl({ className = 'h-10 w-10', animated = false, blink =
         <rect x="55" y="74" width="90" height="10" rx="5" fill="#334155" />
         <circle cx="78" cy="93" r="22" fill="#fff" stroke="#334155" strokeWidth="6" />
         <circle cx="122" cy="93" r="22" fill="#fff" stroke="#334155" strokeWidth="6" />
-        <g className={blink ? 'owl-blink' : undefined}>
-          <g ref={pupils} style={{ transition: 'transform .15s ease-out' }}>
+        <g ref={pupils}>
+          <g className={blink ? 'owl-blink' : undefined}>
             <ellipse cx="80" cy="95" rx="6.4" ry="8" fill="#1e293b" />
             <circle cx="82.2" cy="91.8" r="2.8" fill="#fff" />
             <ellipse cx="120" cy="95" rx="6.4" ry="8" fill="#1e293b" />

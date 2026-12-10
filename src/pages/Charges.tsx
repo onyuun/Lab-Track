@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthProvider'
 import Pager, { PAGE_SIZE } from '../components/Pager'
 import { searchTerm, useDebounced } from '../lib/useDebounced'
 import { downloadExcel } from '../lib/excel'
-import { formatWhen, isStaff, personName, peso, type Finding, type Person } from '../lib/types'
+import { FINDING_COLUMNS, clearanceLabel, formatWhen, isStaff, personName, peso, withCharges, type Finding, type Person } from '../lib/types'
 
 type Row = Finding & {
   material_requests: {
@@ -20,6 +20,7 @@ export default function Charges() {
   const { profile } = useAuth()
   const staff = isStaff(profile?.role)
   const admin = profile?.role === 'admin'
+  const nas = profile?.role === 'nas'
   const [prices, setPrices] = useState<Record<string, string>>({})
   const [busyId, setBusyId] = useState('')
   const [error, setError] = useState('')
@@ -35,7 +36,7 @@ export default function Charges() {
   const buildQuery = useCallback(async () => {
     let q = supabase
       .from('request_findings')
-      .select('*, material_requests(groups(name), classes(subject_code, section), experiments(title))', { count: 'exact' })
+      .select(`${FINDING_COLUMNS}, material_requests(groups(name), classes(subject_code, section), experiments(title))`, { count: 'exact' })
       .order('created_at', { ascending: false })
     if (tab === 'sent') q = q.not('sent_at', 'is', null)
     else if (tab === 'dismissed') q = q.not('dismissed_at', 'is', null)
@@ -56,7 +57,8 @@ export default function Charges() {
   const load = useCallback(async () => {
     const { q } = await buildQuery()
     const { data, count: c } = await q.range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
-    const list = (data as Row[]) ?? []
+    // NAS accounts get no amounts back, only each item's status.
+    const list = nas ? ((data as unknown as Row[]) ?? []) : await withCharges((data as unknown as Row[]) ?? [])
     setRows(list)
     setCount(c ?? 0)
     const ids = [...new Set(list.map((r) => r.charged_to))]
@@ -64,7 +66,7 @@ export default function Charges() {
       const { data: p } = await supabase.from('profiles').select('id, full_name, email, id_number').in('id', ids)
       setPeople(new Map(((p as Person[]) ?? []).map((x) => [x.id, x])))
     }
-  }, [buildQuery, page])
+  }, [buildQuery, page, nas])
 
   useEffect(() => {
     setPage(0)
@@ -101,7 +103,7 @@ export default function Charges() {
     setExporting(true)
     const { q } = await buildQuery()
     const { data } = await q.limit(5000)
-    const list = (data as Row[]) ?? []
+    const list = await withCharges((data as unknown as Row[]) ?? [])
     const ids = [...new Set(list.map((r) => r.charged_to))]
     const who = new Map<string, Person>()
     for (let i = 0; i < ids.length; i += 200) {
@@ -122,7 +124,7 @@ export default function Charges() {
           r.item_name,
           r.quantity,
           r.problem === 'missing' ? 'Missing' : 'Damaged',
-          r.sent_at ? Number(r.charge) : null,
+          r.sent_at && r.charge != null ? Number(r.charge) : null,
           `${m?.classes?.subject_code ?? ''} ${m?.classes?.section ?? ''}`.trim(),
           m?.groups?.name ?? '',
           m?.experiments?.title ?? '',
@@ -134,7 +136,7 @@ export default function Charges() {
     )
     setExporting(false)
   }
-  const total = shown.reduce((s, r) => s + Number(r.charge), 0)
+  const total = shown.reduce((s, r) => s + Number(r.charge ?? 0), 0)
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -184,7 +186,7 @@ export default function Charges() {
         <>
           <p className="mb-2 text-sm text-slate-500">
             {count.toLocaleString()} item{count > 1 ? 's' : ''}
-            {tab === 'sent' && (
+            {tab === 'sent' && !nas && (
               <>
                 {' '}
                 · {count > PAGE_SIZE ? 'this page' : 'total'} <b>{peso(total)}</b>
@@ -213,12 +215,16 @@ export default function Charges() {
                   <div className="flex shrink-0 items-center gap-3">
                     {r.sent_at ? (
                       <div className="text-right">
-                        <p className="font-display text-lg font-bold">{peso(r.charge)}</p>
+                        {r.charge != null ? (
+                          <p className="font-display text-lg font-bold">{peso(r.charge)}</p>
+                        ) : (
+                          <p className="text-sm font-semibold text-flag">{clearanceLabel(r)}</p>
+                        )}
                         <p className="text-xs text-brand">Sent {formatWhen(r.sent_at)}</p>
                       </div>
                     ) : r.dismissed_at ? (
                       <div className="text-right text-xs text-slate-500">
-                        <p className="font-semibold">Dismissed {formatWhen(r.dismissed_at)}</p>
+                        <p className="font-semibold">{nas ? `${clearanceLabel(r)} · ` : 'Dismissed '}{formatWhen(r.dismissed_at)}</p>
                         {r.admin_note && <p>{r.admin_note}</p>}
                       </div>
                     ) : admin ? (
