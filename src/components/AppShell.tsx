@@ -14,6 +14,8 @@ const studentNav = [
   { to: '/requests', label: 'Requests', icon: RequestsIcon },
   { to: '/history', label: 'History', icon: HistoryIcon },
 ]
+// Teachers share the student menu minus History (that page is a student's own record).
+const facultyNav = studentNav.filter((n) => n.to !== '/history')
 const nasNav = [
   { to: '/desk', label: 'Lab desk', icon: DeskIcon },
   { to: '/prep', label: 'Prep list', icon: ClipboardIcon },
@@ -40,7 +42,7 @@ export default function AppShell() {
   const location = useLocation()
   const role = profile?.role ?? 'student'
   const email = session?.user.email ?? ''
-  const nav = role === 'admin' ? adminNav : role === 'nas' ? nasNav : studentNav
+  const nav = role === 'admin' ? adminNav : role === 'nas' ? nasNav : role === 'student' ? studentNav : facultyNav
 
   return (
     <div className="relative isolate flex h-full flex-col print:block print:h-auto">
