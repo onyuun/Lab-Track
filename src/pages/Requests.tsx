@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
+import Pager, { PAGE_SIZE } from '../components/Pager'
+import { searchTerm, useDebounced } from '../lib/useDebounced'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useLive } from '../lib/live'
 import { useAuth } from '../auth/AuthProvider'
 import StatusPill from '../components/requests/StatusPill'
-import { formatWhen, type MaterialRequest } from '../lib/types'
+import { STATUS_LABEL, formatWhen, type MaterialRequest } from '../lib/types'
 
 type Row = MaterialRequest & {
   experiments: { title: string } | null
@@ -20,6 +22,9 @@ export default function Requests() {
   const { profile } = useAuth()
   const [rows, setRows] = useState<Row[] | null>(null)
   const [tab, setTab] = useState<'open' | 'done'>('open')
+  const [query, setQuery] = useState('')
+  const [page, setPage] = useState(0)
+  const term = searchTerm(useDebounced(query)).toLowerCase()
 
   const load = useCallback(async () => {
     const { data } = await supabase
@@ -34,7 +39,14 @@ export default function Requests() {
   }, [load])
   useLive(load)
 
-  const shown = (rows ?? []).filter((r) => (tab === 'open') === OPEN.includes(r.status))
+  const matches = (rows ?? []).filter((r) => {
+    if ((tab === 'open') !== OPEN.includes(r.status)) return false
+    if (!term) return true
+    const hay = [r.experiments?.title, r.groups?.name, r.classes?.subject_code, r.classes?.section, r.code, STATUS_LABEL[r.status]].join(' ').toLowerCase()
+    return term.split(/\s+/).every((w) => hay.includes(w))
+  })
+  const shown = matches.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE)
+  useEffect(() => setPage(0), [term, tab])
   const student = profile?.role === 'student'
 
   return (
@@ -43,7 +55,8 @@ export default function Requests() {
       <p className="mb-5 text-slate-500">
         {student ? "Your group's requests. Your leader sends them from an experiment page." : 'Requests from groups in your classes.'}
       </p>
-      <div className="mb-4 inline-flex rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="inline-flex self-start rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
         {(['open', 'done'] as const).map((t) => (
           <button
             key={t}
@@ -54,12 +67,21 @@ export default function Requests() {
           </button>
         ))}
       </div>
+        <input
+          type="search"
+          className="w-full rounded-full bg-white px-5 py-2.5 text-sm shadow-sm outline-none focus:ring-2 focus:ring-brand-pastel sm:w-72 dark:bg-card-dark"
+          placeholder="Search experiment, group or code"
+          aria-label="Search requests"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
 
       {rows === null ? (
         <div className="h-24 animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
       ) : shown.length === 0 ? (
         <div className="rounded-2xl bg-white p-8 text-center text-slate-400 shadow-sm dark:bg-card-dark">
-          {tab === 'open' ? 'No requests in progress.' : 'No finished requests yet.'}
+          {term ? `Nothing matches “${query.trim()}”.` : tab === 'open' ? 'No requests in progress.' : 'No finished requests yet.'}
         </div>
       ) : (
         <div className="space-y-3">
@@ -80,6 +102,7 @@ export default function Requests() {
           ))}
         </div>
       )}
+      <Pager page={page} total={matches.length} onPage={setPage} />
     </div>
   )
 }

@@ -74,12 +74,12 @@ export default function LabDayTab({ classId, experiments }: { classId: string; e
   const count = (fn: (x: (typeof rows)[number]) => boolean) => rows.filter(fn).length
   const tiles = [
     { label: 'No request', n: count((x) => !x.latest), tone: 'text-slate-500' },
-    { label: 'Waiting for NAS', n: count((x) => x.latest?.status === 'submitted'), tone: 'text-amber-600' },
-    { label: 'Ready to pick up', n: count((x) => x.latest?.status === 'approved'), tone: 'text-sky-600' },
-    { label: 'Items out', n: count((x) => x.latest?.status === 'released' && !isOverdue(x.latest)), tone: 'text-violet-600' },
-    { label: 'Overdue', n: count((x) => !!x.latest && isOverdue(x.latest)), tone: 'text-red-600' },
-    { label: 'Returned', n: count((x) => !!x.latest && ['returned', 'cleared'].includes(x.latest.status)), tone: 'text-green-600' },
-    { label: 'Problems', n: count((x) => x.problems > 0), tone: 'text-red-600' },
+    { label: 'Waiting for NAS', n: count((x) => x.latest?.status === 'submitted'), tone: 'text-amber-600 dark:text-amber-300' },
+    { label: 'Ready to pick up', n: count((x) => x.latest?.status === 'approved'), tone: 'text-sky-600 dark:text-sky-300' },
+    { label: 'Items out', n: count((x) => x.latest?.status === 'released' && !isOverdue(x.latest)), tone: 'text-violet-600 dark:text-violet-300' },
+    { label: 'Overdue', n: count((x) => !!x.latest && isOverdue(x.latest)), tone: 'text-red-600 dark:text-red-400' },
+    { label: 'Returned', n: count((x) => !!x.latest && ['returned', 'cleared'].includes(x.latest.status)), tone: 'text-green-600 dark:text-green-400' },
+    { label: 'Problems', n: count((x) => x.problems > 0), tone: 'text-red-600 dark:text-red-400' },
   ]
 
   // Most urgent first: overdue, problems, waiting, ready, out, then the rest.
@@ -179,7 +179,7 @@ export default function LabDayTab({ classId, experiments }: { classId: string; e
                           <span className="min-w-0 truncate">
                             {expById.get(r.experiment_id)?.title.replace(/:.*/, '') ?? 'Experiment'} · {r.request_items[0]?.count ?? 0} items
                           </span>
-                          <span className={`shrink-0 text-xs font-semibold ${isOverdue(r) ? 'text-red-600' : 'text-slate-500'}`}>
+                          <span className={`shrink-0 text-xs font-semibold ${isOverdue(r) ? 'text-red-600 dark:text-red-400' : 'text-slate-500'}`}>
                             {isOverdue(r)
                               ? `Overdue since ${timeOf(r.due_at!)}`
                               : r.status === 'released' && r.due_at
