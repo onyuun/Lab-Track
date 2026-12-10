@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useLive } from '../lib/live'
 import { useAuth } from '../auth/AuthProvider'
@@ -68,6 +68,8 @@ export default function RequestDetail() {
   const { session, profile } = useAuth()
   const me = session?.user.id
   const staff = isStaff(profile?.role)
+  // Pages that link here (like a class's Lab day tab) can say where "Back" should go.
+  const back = (useLocation().state as { back?: { to: string; label: string } } | null)?.back
   const [findings, setFindings] = useState<Finding[]>([])
   const [req, setReq] = useState<Full | null | undefined>(undefined)
   const [items, setItems] = useState<RequestItem[]>([])
@@ -150,7 +152,11 @@ export default function RequestDetail() {
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <div className="flex items-center justify-between gap-3">
-        {staff ? (
+        {back ? (
+          <Link to={back.to} className="text-sm font-semibold text-link">
+            ← Back to {back.label}
+          </Link>
+        ) : staff ? (
           <Link to="/desk" className="text-sm font-semibold text-link">
             ← Back to lab desk
           </Link>
