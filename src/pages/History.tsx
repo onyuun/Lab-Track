@@ -1,12 +1,13 @@
+import { useBackTo } from '../lib/back'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { matchesRequest } from '../lib/requestSearch'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthProvider'
 import { useLive } from '../lib/live'
 import Pager, { PAGE_SIZE } from '../components/Pager'
 import StatusPill from '../components/requests/StatusPill'
-import { searchTerm, useDebounced } from '../lib/useDebounced'
-import { FINDING_COLUMNS, STATUS_LABEL, clearanceLabel, formatWhen, peso, withCharges, type Finding, type MaterialRequest, type RequestStatus } from '../lib/types'
+import { FINDING_COLUMNS, clearanceLabel, formatWhen, peso, withCharges, type Finding, type MaterialRequest, type RequestStatus } from '../lib/types'
 
 type Row = MaterialRequest & {
   experiments: { title: string } | null
@@ -37,9 +38,16 @@ export default function History() {
   const [page, setPage] = useState(0)
   const [findings, setFindings] = useState<(Finding & { charge: number | null })[]>([])
   const [totals, setTotals] = useState<Totals | null>(null)
-  const [problemsOnly, setProblemsOnly] = useState(false)
-  const [query, setQuery] = useState('')
-  const term = searchTerm(useDebounced(query)).toLowerCase()
+  // Filter and search live in the address, so coming back from a request keeps them.
+  const [params, setParams] = useSearchParams()
+  const problemsOnly = params.get('show') === 'problems'
+  const query = params.get('q') ?? ''
+  const setFilter = (next: { show?: string; q?: string }) => {
+    const show = next.show ?? (problemsOnly ? 'problems' : '')
+    const q = next.q ?? query
+    setParams({ ...(show ? { show } : {}), ...(q ? { q } : {}) }, { replace: true })
+  }
+  const backState = useBackTo('lab history')
 
   useEffect(() => {
     supabase
@@ -94,16 +102,17 @@ export default function History() {
     const problemIds = new Set(findings.map((f) => f.request_id))
     return (rows ?? []).filter((r) => {
       if (problemsOnly && !problemIds.has(r.id)) return false
-      if (!term) return true
-      const items = findings.filter((f) => f.request_id === r.id).map((f) => f.item_name)
-      const hay = [r.experiments?.title, r.classes?.subject_code, r.classes?.section, r.groups?.name, r.code, STATUS_LABEL[r.status], ...items]
-        .join(' ')
-        .toLowerCase()
-      return term.split(/\s+/).every((w) => hay.includes(w))
+      return matchesRequest(query, {
+        title: r.experiments?.title,
+        classLabel: `${r.classes?.subject_code ?? ''} ${r.classes?.section ?? ''}`,
+        group: r.groups?.name,
+        code: r.code,
+        items: findings.filter((f) => f.request_id === r.id).map((f) => f.item_name),
+      })
     })
-  }, [rows, findings, problemsOnly, term])
+  }, [rows, findings, problemsOnly, query])
   const shown = filtered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE)
-  useEffect(() => setPage(0), [term, problemsOnly])
+  useEffect(() => setPage(0), [query, problemsOnly])
 
   const tiles = totals && [
     { label: 'Times borrowed', value: String(totals.borrowed) },
@@ -136,10 +145,7 @@ export default function History() {
         {[false, true].map((p) => (
           <button
             key={String(p)}
-            onClick={() => {
-              setProblemsOnly(p)
-              setPage(0)
-            }}
+            onClick={() => setFilter({ show: p ? 'problems' : '' })}
             className={`rounded-full px-5 py-1.5 text-sm font-semibold ${problemsOnly === p ? 'bg-brand text-white' : 'text-slate-500'}`}
           >
             {p ? 'With problems' : 'All'}
@@ -149,10 +155,10 @@ export default function History() {
         <input
           type="search"
           className="w-full rounded-full bg-white px-5 py-2.5 text-sm shadow-sm outline-none focus:ring-2 focus:ring-brand-pastel sm:w-72 dark:bg-card-dark"
-          placeholder="Search experiment, item or code"
+          placeholder="Experiment no., name, item or code"
           aria-label="Search history"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => setFilter({ q: e.target.value })}
         />
       </div>
 
@@ -160,20 +166,21 @@ export default function History() {
         <div className="h-24 animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
       ) : shown.length === 0 ? (
         <div className="rounded-2xl bg-white p-8 text-center text-slate-400 shadow-sm dark:bg-card-dark">
-          {term ? `Nothing matches “${query.trim()}”.` : problemsOnly ? 'No problems on record. Nice work!' : groupIds?.length ? 'Nothing borrowed yet.' : "You're not in a group yet. Your teacher puts you in one."}
+          {query.trim() ? `Nothing matches “${query.trim()}”.` : problemsOnly ? 'No problems on record. Nice work!' : groupIds?.length ? 'Nothing borrowed yet.' : "You're not in a group yet. Your teacher puts you in one."}
         </div>
       ) : (
         <div className="space-y-3">
           {shown.map((r) => {
             const mine = findings.filter((f) => f.request_id === r.id)
             return (
-              <Link key={r.id} to={`/requests/${r.id}`} className="block rounded-2xl bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-card-dark">
+              <Link key={r.id} to={`/requests/${r.id}`} state={backState} className="block rounded-2xl bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-card-dark">
                 <div className="flex items-start gap-4">
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-display font-semibold text-slate-800 dark:text-white">{r.experiments?.title}</p>
                     <p className="truncate text-sm text-slate-500">
                       {r.classes?.subject_code} {r.classes?.section} · {r.groups?.name} · {r.request_items[0]?.count ?? 0} items ·{' '}
                       {formatWhen(r.released_at ?? r.created_at)}
+                      {r.code && <span className="ml-2 font-mono text-xs tracking-wider text-slate-400">#{r.code}</span>}
                     </p>
                   </div>
                   <StatusPill status={r.status} />

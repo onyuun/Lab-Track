@@ -1,3 +1,4 @@
+import { useBackTo } from '../lib/back'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -155,6 +156,7 @@ export default function Prep() {
 }
 
 function Day({ title, isToday, sessions, stock }: { title: string; isToday: boolean; sessions: Session[]; stock: Map<string, Stock> }) {
+  const backState = useBackTo('prep list')
   // Add up every class's materials for the day. "left" = what groups that haven't asked yet will still need.
   const needs = useMemo(() => {
     const m = new Map<string, Need>()
@@ -217,7 +219,7 @@ function Day({ title, isToday, sessions, stock }: { title: string; isToday: bool
                     <tr key={n.key}>
                       <td className="py-2 pr-3">
                         {n.item_id ? (
-                          <Link to={`/inventory/item/${n.item_id}`} className="hover:text-link">
+                          <Link to={`/inventory/item/${n.item_id}`} state={backState} className="hover:text-link">
                             {n.name}
                           </Link>
                         ) : (

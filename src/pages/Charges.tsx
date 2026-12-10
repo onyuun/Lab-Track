@@ -1,3 +1,4 @@
+import { useBackTo } from '../lib/back'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -17,6 +18,7 @@ type Row = Finding & {
 
 // Reports: what the NAS found on return. The Admin confirms (price, send to accounting) or dismisses.
 export default function Charges() {
+  const backState = useBackTo('reports')
   const { profile } = useAuth()
   const staff = isStaff(profile?.role)
   const admin = profile?.role === 'admin'
@@ -208,7 +210,7 @@ export default function Charges() {
                       {r.item_name} × {r.quantity} · {r.problem === 'missing' ? 'Missing' : 'Damaged'}
                       {r.note && <span className="text-slate-500"> · {r.note}</span>}
                     </p>
-                    <Link to={`/requests/${r.request_id}`} className="text-xs text-link">
+                    <Link to={`/requests/${r.request_id}`} state={backState} className="text-xs text-link">
                       {m?.classes?.subject_code} {m?.classes?.section} · {m?.groups?.name} · {m?.experiments?.title} · {formatWhen(r.created_at)}
                     </Link>
                   </div>

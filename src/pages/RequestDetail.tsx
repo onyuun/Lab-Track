@@ -1,3 +1,4 @@
+import { useBack } from '../lib/back'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -69,7 +70,8 @@ export default function RequestDetail() {
   const me = session?.user.id
   const staff = isStaff(profile?.role)
   // Pages that link here (like a class's Lab day tab) can say where "Back" should go.
-  const back = (useLocation().state as { back?: { to: string; label: string } } | null)?.back
+  const back = useBack()
+  const location = useLocation()
   const [findings, setFindings] = useState<Finding[]>([])
   const [req, setReq] = useState<Full | null | undefined>(undefined)
   const [items, setItems] = useState<RequestItem[]>([])
@@ -166,7 +168,7 @@ export default function RequestDetail() {
           </Link>
         )}
         {!['submitted', 'rejected', 'cancelled'].includes(req.status) && (
-          <Link to={`/requests/${req.id}/receipt`} className="btn-soft">
+          <Link to={`/requests/${req.id}/receipt`} state={location.state} className="btn-soft">
             🧾 Receipt
           </Link>
         )}

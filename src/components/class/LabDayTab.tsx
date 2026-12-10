@@ -1,3 +1,4 @@
+import { useBackTo } from '../../lib/back'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -26,7 +27,7 @@ export default function LabDayTab({ classId, experiments }: { classId: string; e
   const day = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) && asked <= today ? asked : today
   // The day lives in the address, so coming back from a request returns to the same day.
   const setDay = (d: string) => setParams(d === today ? { tab: 'labday' } : { tab: 'labday', day: d }, { replace: true })
-  const backTo = { back: { to: `/classes/${classId}?tab=labday${day === today ? '' : `&day=${day}`}`, label: 'lab day' } }
+  const backTo = useBackTo('lab day')
   const [groups, setGroups] = useState<GroupWithPeople[] | null>(null)
   const [reqs, setReqs] = useState<Req[]>([])
   const [reports, setReports] = useState<Report[]>([])

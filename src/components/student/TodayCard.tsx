@@ -1,3 +1,4 @@
+import { useBackTo } from '../../lib/back'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -28,6 +29,7 @@ function left(ms: number) {
 
 // Student's lab-day card at the top of Classes: what's happening today, the group's request, and a countdown.
 export default function TodayCard({ userId }: { userId: string }) {
+  const backState = useBackTo('classes')
   const [reqs, setReqs] = useState<Req[]>([])
   const [labs, setLabs] = useState<Lab[]>([])
   const [now, setNow] = useState(() => Date.now())
@@ -101,7 +103,7 @@ export default function TodayCard({ userId }: { userId: string }) {
           const due = r.status === 'released' && r.due_at ? new Date(r.due_at).getTime() : null
           const soon = due !== null && !over && due - now <= 15 * 60000
           return (
-            <Link key={r.id} to={`/requests/${r.id}`} className="flex flex-col gap-3 p-5 hover:bg-slate-50 sm:flex-row sm:items-center dark:hover:bg-slate-800/60">
+            <Link key={r.id} to={`/requests/${r.id}`} state={backState} className="flex flex-col gap-3 p-5 hover:bg-slate-50 sm:flex-row sm:items-center dark:hover:bg-slate-800/60">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-display font-semibold text-slate-800 dark:text-white">{shortTitle(r.experiments?.title)}</p>
@@ -148,11 +150,11 @@ export default function TodayCard({ userId }: { userId: string }) {
               </p>
             </div>
             {x.leader ? (
-              <Link to={`/classes/${x.class_id}/experiments/${x.id}/request`} className="shrink-0 rounded-full bg-brand px-5 py-2 text-center text-sm font-semibold text-white">
+              <Link to={`/classes/${x.class_id}/experiments/${x.id}/request`} state={backState} className="shrink-0 rounded-full bg-brand px-5 py-2 text-center text-sm font-semibold text-white">
                 Request materials
               </Link>
             ) : (
-              <Link to={`/classes/${x.class_id}/experiments/${x.id}`} className="btn-soft shrink-0 text-center">
+              <Link to={`/classes/${x.class_id}/experiments/${x.id}`} state={backState} className="btn-soft shrink-0 text-center">
                 Your leader sends the request · View
               </Link>
             )}

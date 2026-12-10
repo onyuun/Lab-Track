@@ -1,12 +1,13 @@
+import { useBackTo } from '../lib/back'
 import { useCallback, useEffect, useState } from 'react'
 import Pager, { PAGE_SIZE } from '../components/Pager'
-import { searchTerm, useDebounced } from '../lib/useDebounced'
-import { Link } from 'react-router-dom'
+import { matchesRequest } from '../lib/requestSearch'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useLive } from '../lib/live'
 import { useAuth } from '../auth/AuthProvider'
 import StatusPill from '../components/requests/StatusPill'
-import { STATUS_LABEL, formatWhen, type MaterialRequest } from '../lib/types'
+import { formatWhen, type MaterialRequest } from '../lib/types'
 
 type Row = MaterialRequest & {
   experiments: { title: string } | null
@@ -21,10 +22,17 @@ const OPEN = ['submitted', 'approved', 'released', 'returned']
 export default function Requests() {
   const { profile } = useAuth()
   const [rows, setRows] = useState<Row[] | null>(null)
-  const [tab, setTab] = useState<'open' | 'done'>('open')
-  const [query, setQuery] = useState('')
+  // Tab and search live in the address, so coming back from a request keeps them.
+  const [params, setParams] = useSearchParams()
+  const tab: 'open' | 'done' = params.get('tab') === 'done' ? 'done' : 'open'
+  const query = params.get('q') ?? ''
+  const setFilter = (next: { tab?: string; q?: string }) => {
+    const t = next.tab ?? tab
+    const q = next.q ?? query
+    setParams({ ...(t === 'done' ? { tab: t } : {}), ...(q ? { q } : {}) }, { replace: true })
+  }
   const [page, setPage] = useState(0)
-  const term = searchTerm(useDebounced(query)).toLowerCase()
+  const backState = useBackTo('requests')
 
   const load = useCallback(async () => {
     const { data } = await supabase
@@ -41,12 +49,15 @@ export default function Requests() {
 
   const matches = (rows ?? []).filter((r) => {
     if ((tab === 'open') !== OPEN.includes(r.status)) return false
-    if (!term) return true
-    const hay = [r.experiments?.title, r.groups?.name, r.classes?.subject_code, r.classes?.section, r.code, STATUS_LABEL[r.status]].join(' ').toLowerCase()
-    return term.split(/\s+/).every((w) => hay.includes(w))
+    return matchesRequest(query, {
+      title: r.experiments?.title,
+      classLabel: `${r.classes?.subject_code ?? ''} ${r.classes?.section ?? ''}`,
+      group: r.groups?.name,
+      code: r.code,
+    })
   })
   const shown = matches.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE)
-  useEffect(() => setPage(0), [term, tab])
+  useEffect(() => setPage(0), [query, tab])
   const student = profile?.role === 'student'
 
   return (
@@ -60,7 +71,7 @@ export default function Requests() {
         {(['open', 'done'] as const).map((t) => (
           <button
             key={t}
-            onClick={() => setTab(t)}
+            onClick={() => setFilter({ tab: t })}
             className={`rounded-full px-5 py-1.5 text-sm font-semibold ${tab === t ? 'bg-brand text-white' : 'text-slate-500'}`}
           >
             {t === 'open' ? 'In progress' : 'Finished'}
@@ -70,10 +81,10 @@ export default function Requests() {
         <input
           type="search"
           className="w-full rounded-full bg-white px-5 py-2.5 text-sm shadow-sm outline-none focus:ring-2 focus:ring-brand-pastel sm:w-72 dark:bg-card-dark"
-          placeholder="Search experiment, group or code"
+          placeholder="Experiment no., name, group or code"
           aria-label="Search requests"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => setFilter({ q: e.target.value })}
         />
       </div>
 
@@ -81,7 +92,7 @@ export default function Requests() {
         <div className="h-24 animate-pulse rounded-2xl bg-white/70 dark:bg-card-dark" />
       ) : shown.length === 0 ? (
         <div className="rounded-2xl bg-white p-8 text-center text-slate-400 shadow-sm dark:bg-card-dark">
-          {term ? `Nothing matches “${query.trim()}”.` : tab === 'open' ? 'No requests in progress.' : 'No finished requests yet.'}
+          {query.trim() ? `Nothing matches “${query.trim()}”.` : tab === 'open' ? 'No requests in progress.' : 'No finished requests yet.'}
         </div>
       ) : (
         <div className="space-y-3">
@@ -89,12 +100,14 @@ export default function Requests() {
             <Link
               key={r.id}
               to={`/requests/${r.id}`}
+              state={backState}
               className="flex items-center gap-4 rounded-2xl bg-white p-5 shadow-sm transition hover:shadow-md dark:bg-card-dark"
             >
               <div className="min-w-0 flex-1">
                 <p className="truncate font-display font-semibold text-slate-800 dark:text-white">{r.experiments?.title}</p>
                 <p className="truncate text-sm text-slate-500">
                   {r.groups?.name} · {r.classes?.subject_code} {r.classes?.section} · {r.request_items[0]?.count ?? 0} items · {formatWhen(r.created_at)}
+                  {r.code && <span className="ml-2 font-mono text-xs tracking-wider text-slate-400">#{r.code}</span>}
                 </p>
               </div>
               <StatusPill status={r.status} />

@@ -1,3 +1,4 @@
+import { useBackTo } from '../../lib/back'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
@@ -10,6 +11,7 @@ type Info = { groupName: string; isLeader: boolean; leader: Person | null; reque
 
 // On an experiment page: the student's group, its requests, and the leader's Request button.
 export default function MyGroupRequests({ classId, expId, userId }: { classId: string; expId: string; userId: string }) {
+  const backState = useBackTo('experiment')
   const [info, setInfo] = useState<Info | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -76,6 +78,7 @@ export default function MyGroupRequests({ classId, expId, userId }: { classId: s
         <Link
           key={r.id}
           to={`/requests/${r.id}`}
+          state={backState}
           className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-700"
         >
           <div className="min-w-0">
