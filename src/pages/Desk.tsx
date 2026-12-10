@@ -138,14 +138,18 @@ export default function Desk() {
       </div>
       {scanning && <ScanDialog onClose={closeScan} />}
 
-      <div className="-mx-4 mb-4 overflow-x-auto px-4">
-        <div className="inline-flex gap-1 rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="no-scrollbar fade-right -mx-4 flex overflow-x-auto px-4 sm:mx-0 sm:px-0 sm:[mask-image:none]">
+          <div className="flex w-max shrink-0 gap-1 rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
           {TABS.map((t) => {
             const n = count(t)
             return (
               <button
                 key={t.key}
-                onClick={() => setTab(t.key)}
+                onClick={(e) => {
+                  setTab(t.key)
+                  e.currentTarget.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
+                }}
                 className={`flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-semibold ${tab === t.key ? 'bg-brand text-white' : 'text-slate-500'}`}
               >
                 {t.label}
@@ -159,9 +163,13 @@ export default function Desk() {
               </button>
             )
           })}
+          </div>
+          {/* Room after the last tab so it isn't hidden under the fade on phones. */}
+          <span aria-hidden className="w-6 shrink-0 sm:hidden" />
         </div>
         <input
-          className="mb-4 w-full rounded-full bg-white px-5 py-2 text-sm shadow-sm outline-none sm:w-80 dark:bg-card-dark"
+          type="search"
+          className="w-full rounded-full bg-white px-5 py-2.5 text-sm shadow-sm outline-none focus:ring-2 focus:ring-brand-pastel lg:w-80 dark:bg-card-dark"
           placeholder="Search group, class, leader or code"
           value={find}
           onChange={(e) => setFind(e.target.value)}

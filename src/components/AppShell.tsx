@@ -123,20 +123,87 @@ export default function AppShell() {
         </main>
       </div>
 
-      {/* Bottom bar on phones */}
-      <nav className="no-print fixed inset-x-0 bottom-0 flex h-16 border-t border-slate-200 bg-white md:hidden dark:border-slate-700 dark:bg-card-dark">
-        {nav.map(({ to, label, icon: Icon }) => (
-          <NavLink
-            key={to}
-            end={to === '/admin'}
-            to={to}
-            className={({ isActive }) => `flex flex-1 flex-col items-center justify-center gap-1 text-xs ${isActive ? 'text-link' : 'text-slate-400'}`}
+      {/* Bottom bar on phones: up to 4 pages, the rest under "More". */}
+      <PhoneNav nav={nav} pathname={location.pathname} />
+    </div>
+  )
+}
+
+type NavItem = (typeof adminNav)[number]
+
+function PhoneNav({ nav, pathname }: { nav: NavItem[]; pathname: string }) {
+  const [open, setOpen] = useState(false)
+  const main = nav.length > 5 ? nav.slice(0, 4) : nav
+  const extra = nav.length > 5 ? nav.slice(4) : []
+  const isOn = (to: string) => (to === '/admin' ? pathname === '/admin' : pathname === to || pathname.startsWith(to + '/'))
+  const extraOn = extra.some((x) => isOn(x.to))
+  const tab = (active: boolean) =>
+    `relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-semibold ${active ? 'text-link' : 'text-slate-400'}`
+  const dot = <span className="absolute top-0 h-1 w-8 rounded-b-full bg-link" />
+
+  return (
+    <>
+      {open && (
+        <div className="no-print fixed inset-0 z-30 md:hidden" onClick={() => setOpen(false)}>
+          <div className="absolute inset-0 bg-slate-900/30 backdrop-blur-[2px]" />
+          <div
+            className="animate-rise absolute inset-x-3 rounded-3xl bg-white p-3 shadow-xl dark:bg-card-dark"
+            style={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}
+            onClick={(e) => e.stopPropagation()}
           >
-            <Icon />
-            {label}
+            <p className="px-2 pb-2 text-xs font-semibold tracking-wide text-slate-400 uppercase">More pages</p>
+            <div className="grid grid-cols-3 gap-2">
+              {extra.map(({ to, label, icon: Icon }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  onClick={() => setOpen(false)}
+                  className={`flex flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-center text-xs font-semibold ${
+                    isOn(to) ? 'bg-brand-soft text-link dark:bg-slate-700' : 'text-slate-500 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  <Icon />
+                  {label}
+                </NavLink>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      <nav
+        aria-label="Main"
+        className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white/95 backdrop-blur md:hidden dark:border-slate-700 dark:bg-card-dark/95"
+        style={{ height: 'calc(4rem + env(safe-area-inset-bottom))', paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
+        {main.map(({ to, label, icon: Icon }) => (
+          <NavLink key={to} end={to === '/admin'} to={to} onClick={() => setOpen(false)} className={({ isActive }) => tab(isActive)}>
+            {({ isActive }) => (
+              <>
+                {isActive && dot}
+                <Icon />
+                <span className="max-w-full truncate px-1">{label}</span>
+              </>
+            )}
           </NavLink>
         ))}
+        {extra.length > 0 && (
+          <button type="button" onClick={() => setOpen(!open)} className={tab(open || extraOn)} aria-expanded={open}>
+            {extraOn && !open && dot}
+            <MoreIcon />
+            <span className="max-w-full truncate px-1">More</span>
+          </button>
+        )}
       </nav>
-    </div>
+    </>
+  )
+}
+
+function MoreIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0" fill="currentColor" aria-hidden>
+      <circle cx="5" cy="12" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="19" cy="12" r="2" />
+    </svg>
   )
 }
