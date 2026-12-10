@@ -78,6 +78,7 @@ export default function RequestDetail() {
   const [reports, setReports] = useState<IssueReport[]>([])
   const [people, setPeople] = useState<Map<string, Person>>(new Map())
   const [myRole, setMyRole] = useState<{ member: boolean; leader: boolean }>({ member: false, leader: false })
+  const [roleLoaded, setRoleLoaded] = useState(false)
   const [reporting, setReporting] = useState(false)
   const [resolving, setResolving] = useState<IssueReport | null>(null)
   const [error, setError] = useState('')
@@ -93,6 +94,16 @@ export default function RequestDetail() {
       .select('*, experiments(title), groups(name), classes(subject_code, section, department_id)')
       .eq('id', requestId)
       .maybeSingle()
+    if (r && (!r.experiments || !r.groups || !r.classes)) {
+      // A student who has left the class can still open their old request; the names come from request_labels.
+      const { data: l } = await supabase.rpc('request_labels', { p_ids: [r.id] })
+      const lab = (l as { experiment_title: string; class_label: string; group_name: string }[] | null)?.[0]
+      if (lab) {
+        r.experiments ??= { title: lab.experiment_title }
+        r.groups ??= { name: lab.group_name }
+        r.classes ??= { subject_code: lab.class_label, section: '', department_id: null }
+      }
+    }
     setReq(r as Full | null)
     if (!r) return
     const [{ data: it }, { data: rep }, { data: mem }, { data: fnd }] = await Promise.all([
@@ -112,6 +123,7 @@ export default function RequestDetail() {
     const reps = (rep as IssueReport[]) ?? []
     setReports(reps)
     setMyRole({ member: !!mem, leader: !!mem?.is_leader })
+    setRoleLoaded(true)
     const ids = [...new Set([r.requested_by, ...reps.map((x) => x.reported_by), ...(r.pickup_checked_by ? [r.pickup_checked_by] : [])])]
     const { data: p } = await supabase.from('profiles').select('id, full_name, email, id_number').in('id', ids)
     setPeople(new Map(((p as Person[]) ?? []).map((x) => [x.id, x])))
@@ -194,6 +206,11 @@ export default function RequestDetail() {
           </p>
         )}
         <Timeline status={req.status} />
+        {roleLoaded && profile?.role === 'student' && !myRole.member && (
+          <p className="mt-4 rounded-xl bg-slate-100 p-3 text-sm text-slate-600 dark:bg-slate-700 dark:text-slate-200">
+            You're no longer in this group, so this request is view-only. It stays in your lab history.
+          </p>
+        )}
         {!staff && <p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600 dark:bg-slate-700 dark:text-slate-200">{STATUS_HINT[req.status]}</p>}
         {!staff && ['submitted', 'approved', 'released', 'returned'].includes(req.status) && <DeskDuty department={req.classes?.department_id} />}
         {req.staff_note && (

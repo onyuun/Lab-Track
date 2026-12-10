@@ -59,29 +59,47 @@ export default function History() {
 
   const load = useCallback(async () => {
     if (!groupIds) return
-    if (!groupIds.length) {
+    // Requests from the student's groups, now and before (a group they were moved out of, a class they were removed from).
+    const { data: ids, error: idsError } = await supabase.rpc('my_history_request_ids')
+    let reqIds = ((ids as string[] | null) ?? []).map(String)
+    if (idsError) {
+      // Before the history SQL is run: current groups only.
+      const { data: cur } = groupIds.length ? await supabase.from('material_requests').select('id').in('group_id', groupIds) : { data: [] }
+      reqIds = ((cur as { id: string }[]) ?? []).map((x) => x.id)
+    }
+    if (!reqIds.length) {
       setRows([])
+      setFindings([])
       setTotals({ borrowed: 0, cleared: 0, problems: 0, waiting: 0, owed: 0 })
       return
     }
-    // Every finding on the groups' requests (few per student), for the totals and the "with problems" filter.
-    const { data: all } = await supabase.from('material_requests').select('id, status, released_at').in('group_id', groupIds)
-    const allReqs = (all as { id: string; status: string; released_at: string | null }[]) ?? []
-    const { data: fnd } = allReqs.length
-      ? await supabase.from('request_findings').select(FINDING_COLUMNS).in('request_id', allReqs.map((r) => r.id)).order('created_at')
-      : { data: [] }
-    const f = await withCharges((fnd as unknown as Finding[]) ?? [])
-
     // A student's groups borrow a few times a term, so the whole record is loaded once and searched here.
-    const { data } = await supabase
-      .from('material_requests')
-      .select('*, experiments(title), groups(name), classes(subject_code, section), request_items(count)')
-      .in('group_id', groupIds)
-      .order('created_at', { ascending: false })
-      .limit(1000)
+    const chunks: string[][] = []
+    for (let i = 0; i < reqIds.length; i += 150) chunks.push(reqIds.slice(i, i + 150))
+    const parts = await Promise.all(
+      chunks.map((c) =>
+        supabase.from('material_requests').select('*, experiments(title), groups(name), classes(subject_code, section), request_items(count)').in('id', c),
+      ),
+    )
+    const list = parts.flatMap((x) => (x.data as Row[]) ?? []).sort((a, b) => b.created_at.localeCompare(a.created_at))
+    // Names the student can no longer read directly (a class they left) come from request_labels.
+    if (list.some((r) => !r.experiments || !r.classes || !r.groups)) {
+      const { data: labels } = await supabase.rpc('request_labels', { p_ids: list.map((r) => r.id) })
+      const byId = new Map(((labels as { id: string; experiment_title: string; class_label: string; group_name: string }[]) ?? []).map((l) => [l.id, l]))
+      for (const r of list) {
+        const l = byId.get(r.id)
+        if (!l) continue
+        r.experiments ??= { title: l.experiment_title }
+        r.groups ??= { name: l.group_name }
+        r.classes ??= { subject_code: l.class_label, section: '' }
+      }
+    }
+    const fParts = await Promise.all(chunks.map((c) => supabase.from('request_findings').select(FINDING_COLUMNS).in('request_id', c).order('created_at')))
+    const f = await withCharges(fParts.flatMap((x) => (x.data as unknown as Finding[]) ?? []))
+    const allReqs = list
 
     setFindings(f)
-    setRows((data as Row[]) ?? [])
+    setRows(list)
     setTotals({
       borrowed: allReqs.filter((r) => r.released_at).length,
       cleared: allReqs.filter((r) => r.status === 'cleared').length,
@@ -183,7 +201,14 @@ export default function History() {
                       {r.code && <span className="ml-2 font-mono text-xs tracking-wider text-slate-400">#{r.code}</span>}
                     </p>
                   </div>
-                  <StatusPill status={r.status} />
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <StatusPill status={r.status} />
+                    {groupIds && !groupIds.includes(r.group_id) && (
+                      <span className="text-xs text-slate-400" title="You were moved out of this group or removed from the class. You can still see what it borrowed while you were in it.">
+                        You left this group
+                      </span>
+                    )}
+                  </div>
                 </div>
                 {mine.length ? (
                   <ul className="mt-3 space-y-1.5">

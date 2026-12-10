@@ -99,8 +99,12 @@ export default function ClassPage() {
     load()
   }
 
-  async function removeStudent(studentId: string) {
-    await supabase.from('class_members').delete().eq('class_id', id).eq('student_id', studentId)
+  const [rosterError, setRosterError] = useState('')
+  async function removeStudent(studentId: string, name: string) {
+    if (!confirm(`Remove ${name} from this class? They keep seeing what their group borrowed, but nothing else.`)) return
+    setRosterError('')
+    const { error } = await supabase.from('class_members').delete().eq('class_id', id).eq('student_id', studentId)
+    if (error) setRosterError(error.message)
     load()
   }
 
@@ -389,6 +393,7 @@ export default function ClassPage() {
                   />
                 )}
               </div>
+              {rosterError && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-900/30 dark:text-red-300">{rosterError}</p>}
               {members.length === 0 ? (
                 <p className="mt-2 text-sm text-slate-400">No students yet. Share the class code above.</p>
               ) : (
@@ -404,7 +409,7 @@ export default function ClassPage() {
                           <p className="truncate text-sm text-slate-500">{m.profiles?.email}</p>
                         </div>
                         {isOwner && (
-                          <button onClick={() => removeStudent(m.student_id)} className="shrink-0 text-sm text-slate-400 hover:text-flag">
+                          <button onClick={() => removeStudent(m.student_id, m.profiles?.full_name || m.profiles?.email || 'this student')} className="shrink-0 text-sm text-slate-400 hover:text-flag">
                             Remove
                           </button>
                         )}
