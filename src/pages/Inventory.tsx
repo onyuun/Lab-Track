@@ -9,6 +9,7 @@ import {
   isLow,
   LAB_COLORS,
   loadDepartments,
+  labsFor,
   loadLabSummary,
   loadLowStock,
   withStock,
@@ -27,7 +28,7 @@ export default function Inventory() {
   const [summary, setSummary] = useState<Map<number, LabSummary> | null>(null)
   const [low, setLow] = useState<Map<number, number>>(new Map())
   const [editing, setEditing] = useState<Department | 'new' | null>(null)
-  const reloadLabs = useCallback(() => loadDepartments({ inUse: !admin }).then(setDepts), [admin])
+  const reloadLabs = useCallback(() => loadDepartments({ inUse: !admin }).then((d) => setDepts(labsFor(d, profile))), [admin, profile])
 
   useEffect(() => {
     reloadLabs()
@@ -44,7 +45,7 @@ export default function Inventory() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-slate-800 dark:text-white">Inventory</h1>
-          <p className="text-slate-500">{admin ? 'Pick a lab to update its stock, or add a new lab.' : 'Pick a lab to see what it has.'}</p>
+          <p className="text-slate-500">{admin ? 'Pick a lab to update its stock, or add a new lab.' : profile?.role === 'nas' ? 'Your lab’s stock.' : 'Pick a lab to see what it has.'}</p>
         </div>
         {admin && (
           <button onClick={() => setEditing('new')} className="rounded-full bg-brand px-5 py-2 font-semibold text-white hover:bg-brand-dark">

@@ -42,6 +42,12 @@ export async function loadDepartments(opts: { inUse?: boolean } = {}): Promise<D
   return (data as Department[]) ?? []
 }
 
+// A NAS works only in their own lab, so their lab pickers list just that one. Everyone else sees every lab.
+export function labsFor<T extends { id: number }>(labs: T[], profile?: { role: string; department_id: number | null } | null): T[] {
+  if (profile?.role !== 'nas') return labs
+  return labs.filter((d) => d.id === profile.department_id)
+}
+
 export async function loadItems(departmentId: number | null): Promise<InventoryItem[]> {
   let q = supabase.from('inventory_items').select('*').order('kind').order('name')
   if (departmentId) q = q.eq('department_id', departmentId)

@@ -107,7 +107,9 @@ export default function Desk() {
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="mb-1 font-display text-2xl font-bold text-slate-800 dark:text-white">Lab desk</h1>
-          <p className="text-slate-500">Requests from every class. This page refreshes by itself.</p>
+          <p className="text-slate-500">
+            {profile?.role === 'nas' ? 'Requests from your lab’s classes.' : 'Requests from every class.'} This page refreshes by itself.
+          </p>
           <DutyLine department={profile?.department_id} />
         </div>
         {isNas && (

@@ -110,6 +110,11 @@ export default function AppShell() {
               pages.
             </p>
           )}
+          {profile?.role === 'nas' && !profile.department_id && (
+            <p className="no-print mx-auto mb-6 max-w-6xl rounded-xl bg-amber-50 p-4 text-sm text-amber-800 dark:bg-slate-700 dark:text-amber-200">
+              You don't have a lab yet, so the lab desk, prep list and inventory are empty. Ask the lab admin to assign your lab on the People page.
+            </p>
+          )}
           <div key={location.pathname} className="animate-rise">
             <Suspense fallback={<p className="p-8 text-center text-slate-400">Loading…</p>}>
               <Outlet />
