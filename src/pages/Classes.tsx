@@ -7,7 +7,7 @@ import { useAuth } from '../auth/AuthProvider'
 import type { ClassRow } from '../lib/types'
 import ClassCard from '../components/ClassCard'
 import Modal, { inputClass, primaryButton } from '../components/Modal'
-import { loadDepartments, type Department } from '../lib/inventory'
+import { labsFor, loadDepartments, type Department } from '../lib/inventory'
 
 const dashedCard =
   'flex h-28 items-center justify-center rounded-2xl border-4 border-dashed border-slate-300 font-display text-xl font-semibold text-slate-400 hover:border-slate-400 hover:text-slate-500 dark:border-slate-600'
@@ -69,8 +69,8 @@ export default function Classes() {
   }, [teacherId, lab, term, past])
 
   useEffect(() => {
-    if (overseer) loadDepartments().then(setDepts)
-  }, [overseer])
+    if (overseer) loadDepartments().then((d) => setDepts(labsFor(d, profile)))
+  }, [overseer, profile])
 
   const chip = (on: boolean) =>
     `rounded-full px-4 py-1.5 text-sm font-semibold ${on ? 'bg-brand text-white' : 'bg-white text-slate-500 shadow-sm dark:bg-card-dark'}`
@@ -80,7 +80,7 @@ export default function Classes() {
     <div className="mx-auto max-w-6xl">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-lg font-semibold text-slate-500">
-          {past ? 'Past classes' : overseer ? 'All classes' : isFaculty ? 'Classes you teach' : 'Active Classes'}
+          {past ? 'Past classes' : profile?.role === 'nas' ? 'Classes in your lab' : overseer ? 'All classes' : isFaculty ? 'Classes you teach' : 'Active Classes'}
         </h2>
         <div className="inline-flex rounded-full bg-white p-1 shadow-sm dark:bg-card-dark">
           {[false, true].map((p) => (
@@ -98,10 +98,12 @@ export default function Classes() {
       {overseer && (
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap gap-2">
-            <button className={chip(lab === 0)} onClick={() => setLab(0)}>
-              All labs
-            </button>
-            {depts.map((d) => (
+            {depts.length > 1 && (
+              <button className={chip(lab === 0)} onClick={() => setLab(0)}>
+                All labs
+              </button>
+            )}
+            {depts.length > 1 && depts.map((d) => (
               <button key={d.id} className={chip(lab === d.id)} onClick={() => setLab(d.id)}>
                 {d.name}
               </button>

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useLive } from '../lib/live'
 import { useAuth } from '../auth/AuthProvider'
-import { loadDepartments, type Department } from '../lib/inventory'
+import { labsFor, loadDepartments, type Department } from '../lib/inventory'
 import { todayPH } from '../lib/types'
 
 type Material = { item_id: string | null; item_name: string; unit: string; per_group: number }
@@ -57,8 +57,8 @@ export default function Prep() {
   const today = todayPH()
 
   useEffect(() => {
-    loadDepartments({ inUse: true }).then(setDepts)
-  }, [])
+    loadDepartments({ inUse: true }).then((d) => setDepts(labsFor(d, profile)))
+  }, [profile])
   useEffect(() => {
     if (profile && !isAdmin && profile.department_id) setLab(profile.department_id)
   }, [profile, isAdmin])
@@ -120,7 +120,7 @@ export default function Prep() {
             </button>
           ))}
         </div>
-        {(isAdmin || !profile?.department_id) && depts.length > 1 && (
+        {isAdmin && depts.length > 1 && (
           <div className="flex flex-wrap gap-2">
             <button className={chip(lab === 0)} onClick={() => setLab(0)}>
               All labs

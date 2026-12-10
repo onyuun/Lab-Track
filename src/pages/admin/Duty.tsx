@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../auth/AuthProvider'
 import Modal, { inputClass, primaryButton } from '../../components/Modal'
-import { loadDepartments, type Department } from '../../lib/inventory'
+import { labsFor, loadDepartments, type Department } from '../../lib/inventory'
 import { clock, WEEKDAYS, type Shift, type OnDuty } from '../../lib/duty'
 import { personName, type Person } from '../../lib/types'
 
@@ -31,12 +31,13 @@ export default function Duty() {
       supabase.from('profiles').select('id, full_name, email, id_number, department_id').eq('role', 'nas').order('full_name'),
     ])
     if (s.error) setError(s.error.message)
-    setDepts(d)
+    const labs = labsFor(d, profile)
+    setDepts(labs)
     setShifts((s.data as Shift[]) ?? [])
     setNas((n.data as Nas[]) ?? [])
-    const now = await Promise.all(d.map((x) => supabase.rpc('on_duty', { p_department: x.id }).then(({ data }) => [x.id, (data as OnDuty[]) ?? []] as const)))
+    const now = await Promise.all(labs.map((x) => supabase.rpc('on_duty', { p_department: x.id }).then(({ data }) => [x.id, (data as OnDuty[]) ?? []] as const)))
     setDuty(Object.fromEntries(now))
-  }, [])
+  }, [profile])
 
   useEffect(() => {
     load()
@@ -103,7 +104,7 @@ export default function Duty() {
         })}
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className={`flex flex-wrap gap-2 ${depts.length > 1 ? '' : 'hidden'}`}>
         <button onClick={() => setLab(null)} className={chip(lab === null)}>
           All labs
         </button>
