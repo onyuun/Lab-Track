@@ -1,3 +1,4 @@
+import { Navigate } from 'react-router-dom'
 import { useBackTo } from '../lib/back'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -30,7 +31,14 @@ const PLAIN: Partial<Record<RequestStatus, string>> = {
 }
 
 // Student's record of everything their groups borrowed, across every class, and whether each is cleared.
+// "My lab history" is a student's own record: everyone else goes back to Classes.
 export default function History() {
+  const { profile } = useAuth()
+  if (profile && profile.role !== 'student') return <Navigate to="/classes" replace />
+  return <StudentHistory />
+}
+
+function StudentHistory() {
   const { session } = useAuth()
   const me = session?.user.id ?? ''
   const [groupIds, setGroupIds] = useState<string[] | null>(null)
