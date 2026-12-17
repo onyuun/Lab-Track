@@ -133,7 +133,7 @@ export default function SignUp() {
     const { data, error } = await supabase.rpc('join_class', { p_code: classCode })
     setBusy(false)
     if (error) setError(error.message)
-    else navigate(`/classes/${data}`, { replace: true })
+    else navigate(data ? `/classes/${data}` : '/classes?requested=1', { replace: true })
   }
 
   return (

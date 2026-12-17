@@ -28,6 +28,7 @@ export type ClassRow = {
   room?: string | null
   description?: string | null // the teacher's "About this class" note
   join_code: string
+  join_approval?: boolean // students need the teacher's OK after entering the code
   faculty_id: string
   archived: boolean
   archived_at?: string | null

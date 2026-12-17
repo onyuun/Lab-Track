@@ -30,6 +30,25 @@ export default function Classes() {
   const [error, setError] = useState('')
   const [dialog, setDialog] = useState<'join' | 'create' | null>(null)
   const term = searchTerm(useDebounced(overseer ? query : ''))
+  const isStudent = profile?.role === 'student'
+  const [pending, setPending] = useState<PendingJoin[]>([])
+  const [sentNote, setSentNote] = useState(params.get('requested') === '1')
+
+  const loadPending = useCallback(async () => {
+    if (!isStudent) return
+    const { data } = await supabase.rpc('my_join_requests')
+    setPending((data as PendingJoin[]) ?? [])
+  }, [isStudent])
+
+  useEffect(() => {
+    loadPending()
+  }, [loadPending])
+
+  async function cancelRequest(classId: string) {
+    if (!confirm('Cancel your request to join this class?')) return
+    await supabase.from('class_join_requests').delete().eq('class_id', classId).eq('student_id', session?.user.id ?? '')
+    loadPending()
+  }
 
   const load = useCallback(async () => {
     // Security rules only return the classes this person teaches or has joined.
@@ -117,6 +136,41 @@ export default function Classes() {
         </div>
       </div>
       {error && <p className="mb-4 text-flag">{error}</p>}
+      {sentNote && (
+        <p className="mb-4 flex items-start justify-between gap-3 rounded-xl bg-green-50 p-4 text-sm text-green-800 dark:bg-green-900/30 dark:text-green-200">
+          Request sent. Your teacher needs to accept it before the class shows up here. You'll get a notification.
+          <button className="shrink-0 font-semibold" onClick={() => setSentNote(false)} aria-label="Dismiss">
+            ×
+          </button>
+        </p>
+      )}
+      {isStudent && !past && pending.length > 0 && (
+        <section className="mb-6">
+          <h3 className="mb-3 text-sm font-semibold text-slate-500">Waiting for your teacher to accept</h3>
+          <div className="grid gap-3 md:grid-cols-2">
+            {pending.map((p) => (
+              <div key={p.class_id} className="flex items-center gap-4 rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/60 p-4 dark:border-amber-700 dark:bg-amber-900/20">
+                <span className="text-2xl" aria-hidden>
+                  ⏳
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-display font-semibold text-slate-800 dark:text-white">
+                    {p.subject_code} – {p.section}
+                  </p>
+                  <p className="truncate text-sm text-slate-500">
+                    {p.subject_name}
+                    {p.teacher && ` · ${p.teacher}`}
+                  </p>
+                  <p className="text-xs text-amber-700 dark:text-amber-300">Requested {new Date(p.requested_at).toLocaleDateString()}</p>
+                </div>
+                <button className="shrink-0 text-sm text-slate-400 hover:text-flag" onClick={() => cancelRequest(p.class_id)}>
+                  Cancel
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       {overseer && (
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap gap-2">
@@ -172,13 +226,32 @@ export default function Classes() {
         </p>
       )}
 
-      {dialog === 'join' && <JoinDialog onClose={() => setDialog(null)} onJoined={(id) => navigate(`/classes/${id}`)} />}
+      {dialog === 'join' && (
+        <JoinDialog
+          onClose={() => setDialog(null)}
+          onJoined={(id) => navigate(`/classes/${id}`)}
+          onRequested={() => {
+            setDialog(null)
+            setSentNote(true)
+            loadPending()
+          }}
+        />
+      )}
       {dialog === 'create' && <CreateDialog onClose={() => setDialog(null)} onCreated={(id) => navigate(`/classes/${id}`)} />}
     </div>
   )
 }
 
-function JoinDialog({ onClose, onJoined }: { onClose: () => void; onJoined: (id: string) => void }) {
+type PendingJoin = {
+  class_id: string
+  subject_code: string
+  subject_name: string
+  section: string
+  teacher: string | null
+  requested_at: string
+}
+
+function JoinDialog({ onClose, onJoined, onRequested }: { onClose: () => void; onJoined: (id: string) => void; onRequested: () => void }) {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -190,7 +263,9 @@ function JoinDialog({ onClose, onJoined }: { onClose: () => void; onJoined: (id:
     const { data, error } = await supabase.rpc('join_class', { p_code: code })
     setBusy(false)
     if (error) setError(error.message)
-    else onJoined(data as string)
+    // No class id back means the class asks the teacher first: a request was sent.
+    else if (data) onJoined(data as string)
+    else onRequested()
   }
 
   return (

@@ -14,6 +14,7 @@ import LabDayTab from '../components/class/LabDayTab'
 import MyRecord from '../components/class/MyRecord'
 import EndClassCard from '../components/class/EndClassCard'
 import Announcements from '../components/class/Announcements'
+import JoinRequestsCard from '../components/class/JoinRequestsCard'
 import { experimentNumber, sortExperiments } from '../lib/experiments'
 
 type Tab = 'overview' | 'labday' | 'attendance' | 'grades' | 'record'
@@ -238,7 +239,9 @@ export default function ClassPage() {
           {isOwner && !cls.archived && (
             <section className="flex flex-col gap-4 rounded-2xl bg-white p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between dark:bg-card-dark">
               <div>
-                <p className="text-sm text-slate-500">Class code: students enter this under “Join class”.</p>
+                <p className="text-sm text-slate-500">
+                  Class code: students enter this under “Join class”.{cls.join_approval !== false && ' You accept each one below.'}
+                </p>
                 <p className="font-display text-4xl font-bold tracking-[0.25em] text-slate-800 dark:text-white">{cls.join_code}</p>
               </div>
               <button
@@ -249,6 +252,7 @@ export default function ClassPage() {
               </button>
             </section>
           )}
+          {isOwner && !cls.archived && <JoinRequestsCard cls={cls} onChange={load} />}
 
           <GroupsCard
             classId={cls.id}
